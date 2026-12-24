@@ -1,0 +1,10 @@
+import { createWhatsApp } from '../src/whatsapp/index.js';
+const mod = await import('@whiskeysockets/baileys');
+console.log('baileys exports', typeof (mod.default?.default || mod.default || mod.makeWASocket), typeof mod.useMultiFileAuthState, typeof mod.DisconnectReason);
+const w = await import('whatsapp-web.js'); const { Client, LocalAuth } = w.default || w; console.log('wwebjs exports', typeof Client, typeof LocalAuth);
+const a = await createWhatsApp('baileys', { authDir: '/tmp/kola-auth' });
+a.on('qr', (q) => { console.log('QR reçu, longueur', q.length); process.exit(0); });
+a.on('state', (s) => console.log('état', s));
+a.on('error', (e) => console.log('err', e.message));
+await a.start().catch((e) => console.log('start err', e.message));
+setTimeout(() => { console.log('pas de QR en 25 s, état', a.state); process.exit(0); }, 25000);
