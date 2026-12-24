@@ -111,7 +111,10 @@ export class Kola {
     this.changed('message_recu', { contactId: c.id, intent: analysis.intent });
 
     const result = { contact: c, analysis, reply: null, handoff: false };
-    if (c.handoff) { result.handoff = true; return result; } // un humain a la main : l'agent se tait
+    if (c.handoff) { // un humain a la main : l'agent se tait, et la conversation revient en « à reprendre en main »
+      if (c.handoff.answered) c.handoff = { ...c.handoff, answered: false };
+      result.handoff = true; return result;
+    }
     if (!this.state.settings.autoReply) return result;     // offre gratuite sans agent : Kola classe, l'humain répond
 
     const r = await this.ai.reply({ text, analysis, contact: { ...c, isNew }, business: this.state.business, now });
