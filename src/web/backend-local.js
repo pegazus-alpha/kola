@@ -5,7 +5,7 @@ import { viewState } from './core/view.js';
 import { seedDemo } from './core/seed.js';
 import { addDays } from './core/dates.js';
 
-const KEY = 'kola-demo-v2';
+const KEY = 'kola-demo-v3';
 export async function createLocalBackend() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { saved = null; }
