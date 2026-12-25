@@ -6,7 +6,7 @@ const CURRENCY = '(?:f\\s?cfa|fcfa|xaf|frs?|francs?|f)\\b';
 export function parseAmount(text) {
   const t = normalize(text);
   const found = [];
-  const re = new RegExp(`(\\d{1,3}(?:[ .\\u202f]\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(millions?|mil+ions?|m\\b|k\\b|mille)?\\s*(${CURRENCY})?`, 'g');
+  const re = new RegExp(`(\\d{1,3}(?:[ .\\u202f]\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(millions?|mil+ions?|k\\b|mille)?\\s*(${CURRENCY})?`, 'g');
   let m;
   while ((m = re.exec(t))) {
     const raw = m[1], mult = m[2], cur = m[3];

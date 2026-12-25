@@ -110,3 +110,7 @@ test('briefing du matin envoyé une seule fois', async () => {
   assert.deepEqual(await k.tick(NOW), []);
   assert.match(sent[0], /1 relance/);
 });
+
+test('montant : « 25 m² » n\u2019est pas 25 millions', () => {
+  assert.equal(parseAmount('25 m² de carreaux 60x60 : total 237 500 F'), 237500);
+});

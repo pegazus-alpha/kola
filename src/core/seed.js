@@ -48,6 +48,22 @@ const SCRIPTS = [
     [-40, 'in', 'Merci pour la livraison, tout est arrivé.'],
     [-40, 'out', 'Merci à vous M. Nkoulou, à bientôt !', 'humain'],
   ] },
+  { name: 'Mme Mbarga', company: 'Pharmacie du Rond-Point', phone: '694112200', events: [
+    [-2, 'in', 'Bonjour, il nous faut des carreaux pour refaire l’officine, environ 25 m².'],
+    [-1, 'out', 'Bonjour Madame, voici le devis pour 25 m² de carreaux 60x60 : total 237 500 F, pose non comprise.', 'humain'],
+  ] },
+  { name: 'M. Ndzana', company: 'Boulangerie Ndzana', phone: '675009988', events: [
+    [-4, 'in', 'Il me faut de la tôle pour l’arrière-boutique, c’est combien ?'],
+    [-4, 'out', 'Bonjour M. Ndzana, la tôle bac alu est à 7 500 F la feuille. Pour 30 feuilles, le devis fait 225 000 F.', 'humain'],
+    [-2, 'in', 'Merci, je vous reviens après les fêtes.'],
+  ] },
+  { name: 'Mme Djoumessi', company: '', phone: '696554433', events: [
+    [-1, 'in', 'Je passe à la boutique jeudi prochain pour choisir la peinture.'],
+  ] },
+  { name: 'M. Owona', company: 'Collège La Réussite', phone: '677445566', contractEndIn: 19, stage: 'client', events: [
+    [-60, 'in', 'Merci, la livraison mensuelle est bien arrivée.'],
+    [-60, 'out', 'Merci à vous M. Owona, à le mois prochain !', 'humain'],
+  ] },
   { name: 'Mme Abena', company: 'Boutique Abena Déco', phone: '697887766', paymentDue: { amount: 95000, inDays: -1 }, events: [
     [-5, 'in', 'C\u2019est bon pour moi, je prends les 10 m² de carreaux.'],
     [-5, 'out', 'Merci Madame ! Le total est de 95 000 F, payable à la livraison.', 'humain'],
