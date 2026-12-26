@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "App web de Kola, installable sur téléphone.",
+  "description": "App web de Kola, installable sur t\u00e9l\u00e9phone.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "build:demo": "VITE_DEMO=1 vite build"
   },
   "dependencies": {
     "@kola/core": "workspace:*",

@@ -56,7 +56,7 @@ function Answer({ a, onFollowUp }: { a: OwnerAnswer; onFollowUp: (id: string) =>
             <li key={it.contactId} className="px-4 py-3">
               <b className="block font-medium">{it.name}</b>
               <span className="block text-sm text-fg-2">{it.detail}</span>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:flex [&_a]:px-2 [&_button]:px-2 sm:[&_a]:px-3 sm:[&_button]:px-3 [&_svg]:max-sm:hidden">
                 <Button asChild size="sm" variant="soft">
                   <Link to={`/conversations/${it.contactId}`}>
                     <ChatCircle />

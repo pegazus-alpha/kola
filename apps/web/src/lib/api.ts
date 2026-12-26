@@ -50,7 +50,21 @@ export class ApiError extends Error {
   }
 }
 
+/** Aperçu sans serveur (build `pnpm build:demo`) : les mêmes routes, tenues en mémoire dans le navigateur. */
+const demo =
+  import.meta.env.VITE_DEMO === '1' ? import('@kola/api/demo').then((m) => ({ backend: m.createDemoBackend(), DemoError: m.DemoError })) : null;
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (demo) {
+    const { backend, DemoError } = await demo;
+    await new Promise((r) => setTimeout(r, url.includes('/chat') || url.includes('/owner') ? 700 : 60));
+    try {
+      return (await backend.handle(method, url, body)) as T;
+    } catch (e) {
+      if (e instanceof DemoError) throw new ApiError(e.status, 'demo', e.message);
+      throw e;
+    }
+  }
   const form = body instanceof FormData;
   const res = await fetch(url, {
     method,
@@ -127,6 +141,7 @@ export const api = {
   },
   removeKnowledge: (id: string) => request<void>('DELETE', `/api/knowledge/${id}`),
 
+  demoClientMessage: (body: { phone: string; name: string; body: string }) => post<ContactView>('/api/demo/client-message', body),
   askOwner: (question: string) => post<OwnerAnswer>('/api/owner/ask', { question }),
 
   whatsapp: () => get<WhatsAppStatus & { defaultDriver: DriverName }>('/api/whatsapp'),

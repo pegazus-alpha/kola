@@ -34,6 +34,8 @@ pnpm db:seed      # entreprise de démonstration : demo@kola.app / kola-demo-202
 pnpm dev          # API sur :3000, app sur :5173
 ```
 
+Aperçu sans serveur : `pnpm --filter @kola/web build:demo` produit `apps/web/dist-demo`, une version statique de l'app où l'API tourne en mémoire dans le navigateur (WhatsApp et IA simulés, signalés à l'écran).
+
 En production : `pnpm build` puis `pnpm start`. Le serveur sert l'API et l'app compilée sur le même port.
 
 Réglez `TZ=Africa/Douala` (ou le fuseau des entreprises) : le rapport du lundi et les relances du matin suivent l'heure du serveur.

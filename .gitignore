@@ -10,3 +10,4 @@ coverage/
 /data/
 .wwebjs_auth/
 .wwebjs_cache/
+dist-demo/

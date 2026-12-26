@@ -16,41 +16,14 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Author, Handoff, PaymentDue, Stage } from '@kola/core';
+import { DEFAULT_ORG_SETTINGS, type OrgSettings } from './settings.js';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 const day = (name: string) => date(name, { mode: 'string' });
 
-export interface OrgSettings {
-  autoReply: boolean;
-  autoFollowUp: boolean;
-  briefingHour: number;
-  thresholdMultiplier: number;
-  manualThreshold: number | null;
-  /** Rapport de la semaine envoyé au propriétaire sur WhatsApp, le lundi à briefingHour. */
-  weeklyReport: boolean;
-  /** Dernier rapport envoyé (ISO). */
-  lastReportAt: string | null;
-  /** Dernier jour où Kola a envoyé seul les relances (AAAA-MM-JJ). */
-  lastAutoFollowUpDay: string | null;
-}
-
-export const DEFAULT_ORG_SETTINGS: OrgSettings = {
-  autoReply: true,
-  autoFollowUp: false,
-  briefingHour: 7,
-  thresholdMultiplier: 2,
-  manualThreshold: null,
-  weeklyReport: true,
-  lastReportAt: null,
-  lastAutoFollowUpDay: null,
-};
-
-/** Réglages complets d'une entreprise, y compris les clés ajoutées après sa création. */
-export function orgSettings(org: { settings: Partial<OrgSettings> }): OrgSettings {
-  return { ...DEFAULT_ORG_SETTINGS, ...org.settings };
-}
+export { DEFAULT_ORG_SETTINGS, orgSettings, type OrgSettings } from './settings.js';
 
 /** Une PME cliente de Kola. Toutes les données métier sont rattachées à une organisation. */
 export const organizations = pgTable('organizations', {

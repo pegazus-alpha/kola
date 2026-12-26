@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, createHashRouter, Navigate } from 'react-router';
 import { AppShell } from './components/app-shell';
 import { LoginPage, SignupPage } from './features/auth/auth-pages';
 import { RequireSession } from './features/auth/require-session';
@@ -15,7 +15,10 @@ function page<T>(load: () => Promise<T>, name: keyof T) {
   );
 }
 
-export const router = createBrowserRouter([
+/** L'aperçu est servi comme une page statique : les adresses passent après le #. */
+const createRouter = import.meta.env.VITE_DEMO === '1' ? createHashRouter : createBrowserRouter;
+
+export const router = createRouter([
   { path: '/connexion', element: <LoginPage /> },
   { path: '/inscription', element: <SignupPage /> },
   {

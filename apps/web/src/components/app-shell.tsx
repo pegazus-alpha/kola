@@ -1,6 +1,7 @@
 import { AddressBook, ChatsCircle, GearSix, Question, Robot, type Icon } from '@phosphor-icons/react';
 import { NavLink, Outlet, useMatch } from 'react-router';
 import { useSession } from '@/features/auth/require-session';
+import { DemoBar } from '@/features/demo/demo-bar';
 import { useConversations } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { LogoMark } from './logo';
@@ -74,8 +75,11 @@ export function AppShell() {
         ))}
       </nav>
 
-      <div className={cn('flex min-w-0 flex-1 md:pb-0', !inDetail && 'pb-[calc(64px+env(safe-area-inset-bottom))]')}>
-        <Outlet />
+      <div className={cn('flex min-w-0 flex-1 flex-col md:pb-0', !inDetail && 'pb-[calc(64px+env(safe-area-inset-bottom))]')}>
+        <DemoBar />
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <Outlet />
+        </div>
       </div>
 
       <nav
