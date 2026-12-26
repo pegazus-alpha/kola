@@ -13,6 +13,7 @@ export const keys = {
   aiSettings: ['ai-settings'] as const,
   providers: ['providers'] as const,
   knowledge: ['knowledge'] as const,
+  whatsapp: ['whatsapp'] as const,
 };
 
 /** Après une action sur un client, toutes les vues qui le montrent se rafraîchissent. */
@@ -52,3 +53,6 @@ export const useUpdateContact = () => useContactAction((id, body: ContactInput) 
 export const useAiSettings = () => useQuery({ queryKey: keys.aiSettings, queryFn: api.aiSettings });
 export const useProviders = () => useQuery({ queryKey: keys.providers, queryFn: api.providers, staleTime: Infinity });
 export const useKnowledge = () => useQuery({ queryKey: keys.knowledge, queryFn: api.knowledge });
+
+/** État WhatsApp : interrogé souvent pendant qu'on attend le scan du QR. */
+export const useWhatsapp = (fast = false) => useQuery({ queryKey: keys.whatsapp, queryFn: api.whatsapp, refetchInterval: fast ? 2_000 : 30_000 });

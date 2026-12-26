@@ -9,6 +9,7 @@ import type { AppContext } from './context.js';
 import { AppError } from './lib/errors.js';
 import { assistantRoutes } from './modules/assistant/routes.js';
 import { createAssistantService } from './modules/assistant/service.js';
+import { createAgent } from './modules/agent/service.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { contactsRoutes } from './modules/contacts/routes.js';
@@ -16,9 +17,11 @@ import { createContactsService } from './modules/contacts/service.js';
 import { createKnowledgeService } from './modules/knowledge/service.js';
 import { organizationRoutes } from './modules/organization/routes.js';
 import { payPageRoutes } from './modules/pay-page.js';
+import { whatsappRoutes } from './modules/whatsapp-routes.js';
 import { sessionHook } from './plugins/auth.js';
+import type { WhatsAppManager } from './whatsapp/manager.js';
 
-export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
+export async function buildApp(ctx: AppContext, options: { whatsapp?: WhatsAppManager } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: ctx.config.NODE_ENV === 'test' ? false : { level: ctx.config.NODE_ENV === 'production' ? 'info' : 'warn' },
     trustProxy: true,
@@ -33,6 +36,8 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
   const contacts = createContactsService(ctx);
   const knowledge = createKnowledgeService(ctx);
   const assistant = createAssistantService(ctx, knowledge);
+  const agent = createAgent(ctx, contacts, assistant, (m, e) => app.log.error({ err: e }, m));
+  options.whatsapp?.onMessage(agent.handleIncoming);
   app.decorateRequest('session', null);
   app.addHook('onRequest', sessionHook(auth));
 
@@ -52,6 +57,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
   contactsRoutes(app, contacts);
   organizationRoutes(app, ctx);
   assistantRoutes(app, assistant, knowledge);
+  if (options.whatsapp) whatsappRoutes(app, options.whatsapp, ctx.config.WA_DEFAULT_DRIVER);
   payPageRoutes(app, ctx);
 
   // En production, le même serveur sert l'app web compilée.

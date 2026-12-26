@@ -6,7 +6,7 @@ import { aiSettings, catalogItems, organizations } from '../../db/schema.js';
 import { decrypt, encrypt, maskKey } from '../../lib/crypto.js';
 import { AppError, badRequest, notFound } from '../../lib/errors.js';
 import type { KnowledgeService } from '../knowledge/service.js';
-import { buildSystemPrompt, parseReply } from './prompt.js';
+import { buildSystemPrompt, parseReply, type ProfileHints } from './prompt.js';
 
 export interface AiSettingsView {
   configured: boolean;
@@ -28,6 +28,7 @@ export interface AiSettingsInput {
 export interface AssistantReply {
   text: string;
   handoff: boolean;
+  profile: ProfileHints | null;
   sources: string[];
   model: string;
 }
@@ -86,6 +87,11 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
     },
 
     /** Liste des modèles accessibles : vérifie au passage que la clé fonctionne. */
+    /** Vrai si un modèle et sa clé sont enregistrés. */
+    async isConfigured(orgId: string): Promise<boolean> {
+      return !!(await settingsRow(orgId))?.apiKeyEncrypted;
+    },
+
     async models(orgId: string, input: { provider: string; baseUrl?: string; apiKey?: string }): Promise<string[]> {
       const baseUrl = resolveBaseUrl(input.provider, input.baseUrl);
       const apiKey = input.apiKey?.trim() || (await endpoint(orgId).catch(() => null))?.apiKey;
@@ -114,9 +120,9 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
       ]);
       const system = buildSystemPrompt(org, catalog, passages, clock());
       const raw = await chatCompletion({ ...ep, messages: [{ role: 'system', content: system }, ...history.slice(-12)] });
-      const { text, handoff } = parseReply(raw);
+      const { text, handoff, profile } = parseReply(raw);
       const sources = passages.length && !handoff ? await knowledge.sourcesFor(orgId, `${lastQuestion} ${text}`) : [];
-      return { text, handoff, sources, model: ep.model };
+      return { text, handoff, profile, sources, model: ep.model };
     },
   };
 }

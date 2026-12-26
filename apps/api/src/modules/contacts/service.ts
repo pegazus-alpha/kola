@@ -101,7 +101,7 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
       .selectDistinctOn([messages.contactId])
       .from(messages)
       .where(inArray(messages.contactId, contactIds))
-      .orderBy(messages.contactId, desc(messages.sentAt));
+      .orderBy(messages.contactId, desc(messages.sentAt), desc(messages.seq));
     return new Map(rows.map((m) => [m.contactId, m]));
   }
 
@@ -152,7 +152,7 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
     async get(orgId: string, id: string) {
       const org = await organization(orgId);
       const c = await find(orgId, id);
-      const thread = await db.select().from(messages).where(eq(messages.contactId, id)).orderBy(asc(messages.sentAt));
+      const thread = await db.select().from(messages).where(eq(messages.contactId, id)).orderBy(asc(messages.sentAt), asc(messages.seq));
       return { contact: await view(org, c), messages: thread.map(messageView) };
     },
 
@@ -267,6 +267,33 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
       if (!c!.name && input.name) patch.name = input.name;
       const updated = await save(c!, patch);
       return { message: messageView(message), contact: await view(await organization(orgId), updated), analysis };
+    },
+
+    /** Derniers messages d'une conversation, du plus ancien au plus récent. */
+    async history(orgId: string, id: string, limit = 12) {
+      await find(orgId, id);
+      const rows = await db.select().from(messages).where(eq(messages.contactId, id)).orderBy(desc(messages.sentAt), desc(messages.seq)).limit(limit);
+      return rows.reverse();
+    },
+
+    /** L'agent passe la main au vendeur : la conversation apparaît « à reprendre ». */
+    async handOff(orgId: string, id: string, reason: string) {
+      const c = await find(orgId, id);
+      return save(c, { handoff: { reason, at: clock().toISOString(), by: 'agent', answered: false } });
+    },
+
+    /** Complète la fiche avec ce que l'assistant a appris, sans écraser ce que le vendeur a saisi. */
+    async enrich(orgId: string, id: string, hints: { nom?: string; entreprise?: string; besoin?: string }) {
+      const c = await find(orgId, id);
+      const raw: Partial<typeof contacts.$inferInsert> = {};
+      if (hints.nom && !c.name) raw.name = hints.nom;
+      if (hints.entreprise && !c.company) raw.company = hints.entreprise;
+      if (hints.besoin && !c.notes.includes(hints.besoin)) raw.notes = [c.notes, `Besoin : ${hints.besoin}`].filter(Boolean).join('\n');
+      if (Object.keys(raw).length) await save(c, raw, true);
+    },
+
+    async organization(orgId: string) {
+      return organization(orgId);
     },
 
     /** Lien de paiement MoMo ou Orange Money, envoyé au client sur WhatsApp. */

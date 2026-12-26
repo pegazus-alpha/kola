@@ -5,11 +5,12 @@ import { loadConfig } from '../src/config.js';
 import { createDatabase } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
 import { memoryGateway } from '../src/whatsapp/gateway.js';
+import type { WhatsAppManager } from '../src/whatsapp/manager.js';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://kola:kola@localhost:5432/kola_test';
 
 /** Application complète sur une base de test vidée, avec une horloge réglable. */
-export async function setup() {
+export async function setup(options: { whatsapp?: (db: ReturnType<typeof createDatabase>['db']) => WhatsAppManager } = {}) {
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: TEST_DB,
@@ -21,7 +22,8 @@ export async function setup() {
   await db.execute(sql`truncate organizations, users restart identity cascade`);
   const clock = { now: new Date(2027, 0, 6, 9, 0) };
   const gateway = memoryGateway();
-  const app = await buildApp({ db, config, clock: () => clock.now, gateway });
+  const whatsapp = options.whatsapp?.(db);
+  const app = await buildApp({ db, config, clock: () => clock.now, gateway: whatsapp ?? gateway }, { whatsapp });
   return {
     app,
     db,

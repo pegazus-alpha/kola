@@ -13,6 +13,10 @@ const schema = z.object({
   ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY doit faire 32 octets encodés en base64'),
   /** Taille maximale d'un fichier d'entraînement, en mégaoctets. */
   MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
+  /** Dossier des données du serveur (sessions WhatsApp). */
+  DATA_DIR: z.string().default('./data'),
+  /** Bibliothèque WhatsApp proposée par défaut. */
+  WA_DEFAULT_DRIVER: z.enum(['baileys', 'wwebjs']).default('baileys'),
   /** Dossier de l'app web compilée, servie par le même serveur en production. */
   WEB_DIST: z.string().optional(),
 });

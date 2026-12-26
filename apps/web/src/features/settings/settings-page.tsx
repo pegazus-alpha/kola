@@ -1,4 +1,18 @@
-import { Bell, CaretRight, ChartLineUp, CircleHalf, Moon, Package, Robot, SignOut, Storefront, Sun, Wallet, type Icon } from '@phosphor-icons/react';
+import {
+  Bell,
+  CaretRight,
+  ChartLineUp,
+  CircleHalf,
+  Moon,
+  Package,
+  Robot,
+  SignOut,
+  Storefront,
+  Sun,
+  Wallet,
+  WhatsappLogo,
+  type Icon,
+} from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -6,8 +20,9 @@ import { toast } from 'sonner';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { api, type OrgSettings } from '@/lib/api';
-import { money } from '@/lib/format';
-import { keys, useOrganization, usePayments } from '@/lib/queries';
+import { WhatsappDialog } from '@/features/whatsapp/whatsapp-dialog';
+import { formatPhone, money } from '@/lib/format';
+import { keys, useOrganization, usePayments, useWhatsapp } from '@/lib/queries';
 import { useTheme, type Theme } from '@/lib/theme';
 import { CatalogDialog, PaymentsDialog, ProfileDialog } from './settings-dialogs';
 
@@ -60,7 +75,8 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { data: org } = useOrganization();
   const pending = usePayments().data?.filter((p) => p.status === 'en_attente').length ?? 0;
-  const [dialog, setDialog] = useState<'profile' | 'catalog' | 'payments' | null>(null);
+  const [dialog, setDialog] = useState<'profile' | 'catalog' | 'payments' | 'whatsapp' | null>(null);
+  const wa = useWhatsapp().data;
   const qc = useQueryClient();
   const navigate = useNavigate();
 
@@ -98,6 +114,15 @@ export function SettingsPage() {
 
         {org && (
           <>
+            <Card title="WhatsApp">
+              <Row
+                icon={WhatsappLogo}
+                label="Numéro relié"
+                value={wa?.state === 'connecte' ? (wa.phone ? formatPhone(wa.phone) : 'Connecté') : 'Non connecté'}
+                onClick={() => setDialog('whatsapp')}
+              />
+            </Card>
+
             <Card title="Entreprise">
               <Row icon={Storefront} label="Profil" value={org.name} onClick={() => setDialog('profile')} />
               <Row icon={Package} label="Catalogue" value={`${org.catalog.length} articles`} onClick={() => setDialog('catalog')} />
@@ -144,6 +169,7 @@ export function SettingsPage() {
         <>
           <ProfileDialog org={org} open={dialog === 'profile'} onOpenChange={(o) => setDialog(o ? 'profile' : null)} />
           <CatalogDialog org={org} open={dialog === 'catalog'} onOpenChange={(o) => setDialog(o ? 'catalog' : null)} />
+          <WhatsappDialog open={dialog === 'whatsapp'} onOpenChange={(o) => setDialog(o ? 'whatsapp' : null)} />
           <PaymentsDialog open={dialog === 'payments'} onOpenChange={(o) => setDialog(o ? 'payments' : null)} />
         </>
       )}

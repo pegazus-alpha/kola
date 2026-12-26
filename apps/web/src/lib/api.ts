@@ -11,6 +11,8 @@ import type {
   PaymentView,
   ProviderPreset,
   SessionInfo,
+  WhatsAppStatus,
+  DriverName,
 } from '@kola/api/types';
 
 export type {
@@ -26,6 +28,8 @@ export type {
   PaymentView,
   ProviderPreset,
   SessionInfo,
+  WhatsAppStatus,
+  DriverName,
 };
 
 export interface ChatTurn {
@@ -119,4 +123,8 @@ export const api = {
     return request<KnowledgeSourceView>('POST', '/api/knowledge/files', form);
   },
   removeKnowledge: (id: string) => request<void>('DELETE', `/api/knowledge/${id}`),
+
+  whatsapp: () => get<WhatsAppStatus & { defaultDriver: DriverName }>('/api/whatsapp'),
+  connectWhatsapp: (driver: DriverName) => post<WhatsAppStatus>('/api/whatsapp/connect', { driver }),
+  disconnectWhatsapp: () => post<WhatsAppStatus>('/api/whatsapp/disconnect'),
 };

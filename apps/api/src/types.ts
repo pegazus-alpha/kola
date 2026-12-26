@@ -19,3 +19,5 @@ export type { OrgSettings } from './db/schema.js';
 export type { AiSettingsView, AssistantReply, AiSettingsInput } from './modules/assistant/service.js';
 export type { KnowledgeSourceView } from './modules/knowledge/service.js';
 export type { ProviderPreset } from './ai/providers.js';
+export type { WhatsAppStatus } from './whatsapp/manager.js';
+export type { DriverName } from './whatsapp/driver.js';

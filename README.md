@@ -2,16 +2,17 @@
 
 Assistant commercial sur WhatsApp pour les PME. Kola répond aux clients, tient une fiche par client et rappelle qui relancer, et pourquoi.
 
-## Ce qui tourne aujourd'hui (phases 1 et 2)
+## Ce qui tourne aujourd'hui (phases 1 à 3)
 
 - Comptes par entreprise : chaque PME a ses données, isolées des autres.
 - Conversations, fiches clients et relances du jour, avec le message de relance proposé.
 - Moteur de priorités : promesses datées, devis qui vieillissent, gros devis traités avec discrétion, clients qui ne répondent plus.
 - Liens de paiement MTN MoMo et Orange Money, avec une page publique pour le client.
 - Assistant à entraîner : choix du fournisseur d'IA (Gemini, Groq, OpenRouter, Mistral, OpenAI ou toute API compatible OpenAI), clé collée dans l'app et chiffrée en base, documents PDF, Word et texte, consignes clés, discussion de test qui montre d'où vient chaque réponse.
+- WhatsApp : chaque entreprise relie son numéro en scannant un QR, avec Baileys (sans navigateur) ou whatsapp-web.js. Kola répond seul aux clients, met leur fiche à jour, passe la main au vendeur quand il le faut et prévient le propriétaire sur WhatsApp.
 - App web installable sur téléphone, en mode clair ou sombre, adaptée au téléphone, à la tablette et à l'ordinateur.
 
-À venir : connexion WhatsApp par QR et réponses automatiques (phase 3), assistant du propriétaire et rapport hebdomadaire (phase 4).
+À venir : assistant du propriétaire et rapport hebdomadaire (phase 4).
 
 ## Structure
 
@@ -34,6 +35,8 @@ pnpm dev          # API sur :3000, app sur :5173
 ```
 
 En production : `pnpm build` puis `pnpm start`. Le serveur sert l'API et l'app compilée sur le même port.
+
+Les sessions WhatsApp sont gardées dans `DATA_DIR` (par défaut `./data`) : ce dossier doit survivre aux redémarrages. Pour whatsapp-web.js, installez Chromium sur le serveur et indiquez son chemin dans `CHROME_PATH`.
 
 ## Qualité
 

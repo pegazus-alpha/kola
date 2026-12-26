@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  bigserial,
   boolean,
   customType,
   date,
@@ -170,8 +171,10 @@ export const messages = pgTable(
     delivered: boolean('delivered').notNull().default(true),
     error: text('error'),
     sentAt: ts('sent_at').notNull().defaultNow(),
+    /** Ordre d'arrivée, pour départager deux messages de la même seconde. */
+    seq: bigserial('seq', { mode: 'number' }).notNull(),
   },
-  (t) => [index('messages_contact_idx').on(t.contactId, t.sentAt)],
+  (t) => [index('messages_contact_idx').on(t.contactId, t.sentAt, t.seq)],
 );
 
 export const payments = pgTable(
@@ -256,3 +259,15 @@ export const knowledgeChunks = pgTable(
 
 export type AiSettings = typeof aiSettings.$inferSelect;
 export type KnowledgeSource = typeof knowledgeSources.$inferSelect;
+
+/** Numéro WhatsApp relié à l'entreprise. La session elle-même est gardée sur disque (DATA_DIR). */
+export const whatsappConnections = pgTable('whatsapp_connections', {
+  organizationId: uuid('organization_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  driver: text('driver', { enum: ['baileys', 'wwebjs'] }).notNull(),
+  phone: text('phone'),
+  /** « actif » : à rouvrir au démarrage du serveur. */
+  active: boolean('active').notNull().default(true),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});

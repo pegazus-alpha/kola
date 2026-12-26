@@ -3,18 +3,21 @@ import { loadConfig } from './config.js';
 import { createDatabase } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { systemClock } from './lib/clock.js';
-import { disconnectedGateway } from './whatsapp/gateway.js';
+import { WhatsAppManager } from './whatsapp/manager.js';
 
 const config = loadConfig();
 const { db, pool } = createDatabase(config.DATABASE_URL);
 await runMigrations(db);
 
-const app = await buildApp({ db, config, clock: systemClock, gateway: disconnectedGateway });
+const whatsapp = new WhatsAppManager({ db, dataDir: config.DATA_DIR });
+const app = await buildApp({ db, config, clock: systemClock, gateway: whatsapp }, { whatsapp });
 await app.listen({ port: config.PORT, host: config.HOST });
 console.log(`Kola écoute sur le port ${config.PORT}`);
+await whatsapp.restore();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
+    await whatsapp.shutdown();
     await app.close();
     await pool.end();
     process.exit(0);
