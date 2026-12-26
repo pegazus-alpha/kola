@@ -9,6 +9,10 @@ const schema = z.object({
   APP_URL: z.string().url().default('http://localhost:5173'),
   /** Durée d'une session, en jours. */
   SESSION_DAYS: z.coerce.number().int().positive().default(30),
+  /** Clé de chiffrement des clés d'API (32 octets en base64). Générez-la avec : openssl rand -base64 32 */
+  ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY doit faire 32 octets encodés en base64'),
+  /** Taille maximale d'un fichier d'entraînement, en mégaoctets. */
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
   /** Dossier de l'app web compilée, servie par le même serveur en production. */
   WEB_DIST: z.string().optional(),
 });

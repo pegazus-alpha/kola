@@ -19,6 +19,27 @@ export const DEMO_CATALOG = [
   { name: 'Peinture à eau 25 L', price: 32000, unit: 'le seau' },
 ];
 
+export const DEMO_ASSISTANT = {
+  assistantName: 'Awa',
+  assistantInstructions:
+    'Toujours vouvoyer le client.\nNe jamais promettre de livraison le dimanche.\nAprès un accord, proposer le paiement par MTN MoMo ou Orange Money.',
+};
+
+export const DEMO_KNOWLEDGE = [
+  {
+    title: 'Conditions de livraison',
+    text: `Nous livrons dans tout Douala, du lundi au samedi.
+Livraison gratuite à partir de 100 sacs de ciment ou de 500 000 F d'achat. En dessous, la livraison coûte 5 000 F à Akwa, Bonanjo et Deido, et 10 000 F à Logbessou, Kotto et Japoma.
+Délai : 24 à 48 heures après le paiement. Pas de livraison le dimanche.`,
+  },
+  {
+    title: 'Questions fréquentes',
+    text: `Peut-on payer à la livraison ? Oui, pour les clients réguliers. Les nouveaux clients paient 50 % à la commande.
+Faites-vous des devis ? Oui, gratuitement, sous 24 heures.
+Reprenez-vous les sacs non utilisés ? Oui, sous 7 jours, s'ils ne sont pas ouverts.`,
+  },
+];
+
 /** [jours avant aujourd'hui, sens, texte, auteur] */
 type DemoEvent = [number, 'in' | 'out', string, ('humain' | 'agent')?];
 

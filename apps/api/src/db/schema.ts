@@ -1,5 +1,19 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  customType,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import type { Author, Handoff, PaymentDue, Stage } from '@kola/core';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -34,6 +48,10 @@ export const organizations = pgTable('organizations', {
   mtnNumber: text('mtn_number').notNull().default(''),
   orangeNumber: text('orange_number').notNull().default(''),
   settings: jsonb('settings').$type<OrgSettings>().notNull().default(DEFAULT_ORG_SETTINGS),
+  /** Nom sous lequel l'assistant se présente aux clients. */
+  assistantName: text('assistant_name').notNull().default(''),
+  /** Consignes clés données par l'entreprise à son assistant. */
+  assistantInstructions: text('assistant_instructions').notNull().default(''),
   createdAt: createdAt(),
 });
 
@@ -184,3 +202,57 @@ export type Contact = typeof contacts.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type CatalogItem = typeof catalogItems.$inferSelect;
+
+/** Modèle d'IA choisi par l'entreprise. La clé est chiffrée (AES-256-GCM) avec ENCRYPTION_KEY. */
+export const aiSettings = pgTable('ai_settings', {
+  organizationId: uuid('organization_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  baseUrl: text('base_url').notNull(),
+  model: text('model').notNull(),
+  apiKeyEncrypted: text('api_key_encrypted'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** Une source de connaissances : fichier importé ou texte collé. */
+export const knowledgeSources = pgTable(
+  'knowledge_sources',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['fichier', 'texte'] }).notNull(),
+    title: text('title').notNull(),
+    filename: text('filename'),
+    mimeType: text('mime_type'),
+    sizeBytes: integer('size_bytes'),
+    chars: integer('chars').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('knowledge_sources_org_idx').on(t.organizationId)],
+);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/** Passages découpés dans les sources, indexés en recherche plein texte (français). */
+export const knowledgeChunks = pgTable(
+  'knowledge_chunks',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    content: text('content').notNull(),
+    search: tsvector('search').generatedAlwaysAs(sql`to_tsvector('french', content)`),
+  },
+  (t) => [index('knowledge_chunks_org_idx').on(t.organizationId), index('knowledge_chunks_search_idx').using('gin', t.search)],
+);
+
+export type AiSettings = typeof aiSettings.$inferSelect;
+export type KnowledgeSource = typeof knowledgeSources.$inferSelect;

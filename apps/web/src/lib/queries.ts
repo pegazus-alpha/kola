@@ -10,6 +10,9 @@ export const keys = {
   contact: (id: string) => ['contact', id] as const,
   organization: ['organization'] as const,
   payments: ['payments'] as const,
+  aiSettings: ['ai-settings'] as const,
+  providers: ['providers'] as const,
+  knowledge: ['knowledge'] as const,
 };
 
 /** Après une action sur un client, toutes les vues qui le montrent se rafraîchissent. */
@@ -45,3 +48,7 @@ export function useContactAction<A>(fn: (id: string, arg: A) => Promise<unknown>
 }
 
 export const useUpdateContact = () => useContactAction((id, body: ContactInput) => api.updateContact(id, body), 'Fiche enregistrée');
+
+export const useAiSettings = () => useQuery({ queryKey: keys.aiSettings, queryFn: api.aiSettings });
+export const useProviders = () => useQuery({ queryKey: keys.providers, queryFn: api.providers, staleTime: Infinity });
+export const useKnowledge = () => useQuery({ queryKey: keys.knowledge, queryFn: api.knowledge });

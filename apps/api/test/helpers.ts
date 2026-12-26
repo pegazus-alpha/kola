@@ -10,7 +10,12 @@ export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://kola:kola@lo
 
 /** Application complète sur une base de test vidée, avec une horloge réglable. */
 export async function setup() {
-  const config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, APP_URL: 'https://kola.test' });
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_URL: TEST_DB,
+    APP_URL: 'https://kola.test',
+    ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  });
   const { db, pool } = createDatabase(TEST_DB);
   await runMigrations(db);
   await db.execute(sql`truncate organizations, users restart identity cascade`);

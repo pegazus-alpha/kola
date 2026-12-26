@@ -7,7 +7,8 @@ import { hashPassword } from '../lib/password.js';
 import { createContactsService } from '../modules/contacts/service.js';
 import { memoryGateway } from '../whatsapp/gateway.js';
 import { createDatabase, type Database } from './client.js';
-import { DEMO_CATALOG, DEMO_ORGANIZATION, DEMO_SCRIPTS } from './demo-data.js';
+import { createKnowledgeService } from '../modules/knowledge/service.js';
+import { DEMO_ASSISTANT, DEMO_CATALOG, DEMO_KNOWLEDGE, DEMO_ORGANIZATION, DEMO_SCRIPTS } from './demo-data.js';
 import { runMigrations } from './migrate.js';
 import { catalogItems, contacts, memberships, organizations, users } from './schema.js';
 
@@ -23,13 +24,19 @@ export async function seedDemo(db: Database, config: AppContext['config'], today
     await db.delete(organizations).where(eq(organizations.id, m!.organizationId));
     await db.delete(users).where(eq(users.id, existing[0]!.id));
   }
-  const [org] = await db.insert(organizations).values(DEMO_ORGANIZATION).returning();
+  const [org] = await db
+    .insert(organizations)
+    .values({ ...DEMO_ORGANIZATION, ...DEMO_ASSISTANT })
+    .returning();
   const [user] = await db
     .insert(users)
     .values({ email: DEMO_LOGIN.email, name: 'Paul', passwordHash: await hashPassword(DEMO_LOGIN.password) })
     .returning();
   await db.insert(memberships).values({ userId: user!.id, organizationId: org!.id, role: 'owner' });
   await db.insert(catalogItems).values(DEMO_CATALOG.map((it, position) => ({ ...it, position, organizationId: org!.id })));
+
+  const knowledge = createKnowledgeService({ db, config, clock: () => today, gateway: memoryGateway() });
+  for (const k of DEMO_KNOWLEDGE) await knowledge.addText(org!.id, k.title, k.text);
 
   let now = today;
   const service = createContactsService({ db, config, clock: () => now, gateway: memoryGateway() });

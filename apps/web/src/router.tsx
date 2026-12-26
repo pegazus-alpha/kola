@@ -28,6 +28,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/conversations" replace /> },
       { path: 'conversations/:id?', element: <InboxPage /> },
       { path: 'relances', element: page(() => import('./features/followups/followups-page'), 'FollowUpsPage') },
+      { path: 'assistant', element: page(() => import('./features/assistant/assistant-page'), 'AssistantPage') },
       { path: 'clients/:id?', element: page(() => import('./features/contacts/clients-page'), 'ClientsPage') },
       { path: 'reglages', element: page(() => import('./features/settings/settings-page'), 'SettingsPage') },
       { path: '*', element: <Navigate to="/conversations" replace /> },

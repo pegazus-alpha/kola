@@ -1,6 +1,37 @@
-import type { CatalogEntry, ContactView, MessageView, OrganizationView, OrgSettings, PaymentView, SessionInfo } from '@kola/api/types';
+import type {
+  AiSettingsInput,
+  AiSettingsView,
+  AssistantReply,
+  CatalogEntry,
+  ContactView,
+  KnowledgeSourceView,
+  MessageView,
+  OrganizationView,
+  OrgSettings,
+  PaymentView,
+  ProviderPreset,
+  SessionInfo,
+} from '@kola/api/types';
 
-export type { CatalogEntry, ContactView, MessageView, OrganizationView, OrgSettings, PaymentView, SessionInfo };
+export type {
+  AiSettingsInput,
+  AiSettingsView,
+  AssistantReply,
+  CatalogEntry,
+  ContactView,
+  KnowledgeSourceView,
+  MessageView,
+  OrganizationView,
+  OrgSettings,
+  PaymentView,
+  ProviderPreset,
+  SessionInfo,
+};
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -13,11 +44,12 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const form = body instanceof FormData;
   const res = await fetch(url, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || form ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : form ? body : JSON.stringify(body),
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
@@ -71,4 +103,20 @@ export const api = {
   updateOrganization: (body: Partial<Omit<OrganizationView, 'settings' | 'catalog' | 'id' | 'createdAt'>> & { settings?: Partial<OrgSettings> }) =>
     request<OrganizationView>('PATCH', '/api/organization', body),
   saveCatalog: (items: CatalogEntry[]) => request<CatalogEntry[]>('PUT', '/api/organization/catalog', items),
+
+  providers: () => get<{ providers: ProviderPreset[]; acceptedFiles: string }>('/api/assistant/providers'),
+  aiSettings: () => get<AiSettingsView>('/api/assistant/settings'),
+  saveAiSettings: (body: AiSettingsInput) => request<AiSettingsView>('PUT', '/api/assistant/settings', body),
+  models: (body: Omit<AiSettingsInput, 'model'>) => post<string[]>('/api/assistant/models', body),
+  updateAssistantProfile: (body: { assistantName?: string; assistantInstructions?: string }) =>
+    request<{ assistantName: string; assistantInstructions: string }>('PATCH', '/api/assistant/profile', body),
+  chat: (messages: ChatTurn[]) => post<AssistantReply>('/api/assistant/chat', { messages }),
+  knowledge: () => get<KnowledgeSourceView[]>('/api/knowledge'),
+  addKnowledgeText: (body: { title: string; text: string }) => post<KnowledgeSourceView>('/api/knowledge/text', body),
+  addKnowledgeFile: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<KnowledgeSourceView>('POST', '/api/knowledge/files', form);
+  },
+  removeKnowledge: (id: string) => request<void>('DELETE', `/api/knowledge/${id}`),
 };

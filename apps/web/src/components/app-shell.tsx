@@ -1,4 +1,4 @@
-import { AddressBook, ChatsCircle, GearSix, type Icon } from '@phosphor-icons/react';
+import { AddressBook, ChatsCircle, GearSix, Robot, type Icon } from '@phosphor-icons/react';
 import { NavLink, Outlet, useMatch } from 'react-router';
 import { useSession } from '@/features/auth/require-session';
 import { useConversations } from '@/lib/queries';
@@ -18,6 +18,7 @@ function useNav(): NavItem[] {
   return [
     { to: '/conversations', label: 'Conversations', icon: ChatsCircle, badge: waiting },
     { to: '/clients', label: 'Clients', icon: AddressBook },
+    { to: '/assistant', label: 'Assistant', icon: Robot },
     { to: '/reglages', label: 'Réglages', icon: GearSix },
   ];
 }
@@ -79,7 +80,7 @@ export function AppShell() {
       <nav
         aria-label="Navigation principale"
         className={cn(
-          'fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden',
+          'fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden',
           inDetail && 'hidden',
         )}
       >

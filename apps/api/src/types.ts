@@ -16,3 +16,6 @@ export interface CatalogEntry {
 export type OrganizationView = Jsonify<Organization> & { catalog: CatalogEntry[] };
 export type PaymentView = Jsonify<Payment>;
 export type { OrgSettings } from './db/schema.js';
+export type { AiSettingsView, AssistantReply, AiSettingsInput } from './modules/assistant/service.js';
+export type { KnowledgeSourceView } from './modules/knowledge/service.js';
+export type { ProviderPreset } from './ai/providers.js';
