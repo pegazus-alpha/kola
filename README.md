@@ -42,7 +42,7 @@ Sur le téléphone de la PME : WhatsApp > ⋮ > Appareils connectés > Connecter
 
 Les deux sont non officielles : Meta peut bloquer un numéro qui envoie beaucoup de messages non sollicités. Gardez les relances automatiques désactivées sur ces pilotes.
 
-`npm run` : `start` (serveur), `test` (tests du moteur et du parcours complet), `build:demo` (démo navigateur dans `dist/demo`).
+`npm run` : `start` (serveur), `test` (tests du moteur et du parcours complet), `build:css` (feuille Tailwind CSS `src/web/kola.css`, à relancer après une modification de l'interface), `build:demo` (démo navigateur dans `dist/demo`).
 `node scripts/check-whatsapp.mjs` vérifie que Baileys démarre et produit un QR.
 
 ## Structure
@@ -57,7 +57,7 @@ src/core/      cœur sans dépendance (tourne dans Node et dans le navigateur)
   view.js      état prêt à afficher                    seed.js      données de démo fictives
 src/whatsapp/  adaptateurs Baileys et whatsapp-web.js (même interface)
 src/server/    serveur HTTP : API, tableau de bord, page de paiement, briefing planifié
-src/web/       tableau de bord (mode serveur ou démo locale)
+src/web/       application web (mode serveur ou démo locale) : Tailwind CSS aux couleurs Flag, icônes Phosphor, mode clair et sombre, responsive
 tests/         node --test
 ```
 

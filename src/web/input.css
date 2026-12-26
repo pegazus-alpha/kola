@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-white text-ink antialiased dark:bg-night-1 dark:text-[#EDEBE6]; }
+  :focus-visible { @apply outline-none ring-2 ring-flag-gold ring-offset-2 ring-offset-white dark:ring-offset-night-1; }
+}
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-[15px] font-semibold transition-colors active:scale-[.98]; }
+  .btn-gold { @apply btn bg-flag-gold text-flag-ink hover:bg-flag-yellow; }
+  .btn-soft { @apply btn bg-black/[.05] text-ink hover:bg-black/[.08] dark:bg-white/[.07] dark:text-[#EDEBE6] dark:hover:bg-white/[.11]; }
+  .btn-ghost { @apply btn text-ink-2 hover:bg-black/[.05] dark:text-[#B5B1A8] dark:hover:bg-white/[.07]; }
+  .chip { @apply inline-flex items-center gap-1 h-6 px-2 rounded-md text-xs font-medium whitespace-nowrap; }
+  .chip-gold { @apply chip bg-flag-gold/25 text-flag-deep dark:bg-flag-gold/15 dark:text-flag-gold; }
+  .chip-mute { @apply chip bg-black/[.05] text-ink-2 dark:bg-white/[.07] dark:text-[#B5B1A8]; }
+  .field { @apply w-full h-11 px-3 rounded-xl border border-line bg-white text-[16px] text-ink placeholder:text-ink-3 focus:border-flag-gold focus:ring-2 focus:ring-flag-gold/30 focus:outline-none dark:bg-night-2 dark:border-line-dark dark:text-[#EDEBE6]; }
+  .lbl { @apply block text-sm font-medium text-ink-2 mb-1.5 dark:text-[#B5B1A8]; }
+  .muted { @apply text-ink-3 dark:text-[#8F8B83]; }
+  .sub { @apply text-ink-2 dark:text-[#B5B1A8]; }
+  .panel { @apply bg-white dark:bg-night-1; }
+  .side { @apply bg-[#FAFAF8] dark:bg-night-0; }
+  .bd { @apply border-line dark:border-line-dark; }
+  .row-hover { @apply hover:bg-black/[.03] dark:hover:bg-white/[.04]; }
+  .sel { @apply bg-flag-gold/[.14] dark:bg-flag-gold/[.10]; }
+  .ico { @apply text-[20px] leading-none; }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

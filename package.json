@@ -4,15 +4,22 @@
   "description": "Kola — copilote commercial greffé sur WhatsApp pour les PME (MVP).",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server/server.js",
     "test": "node --test tests/*.test.js",
-    "build:demo": "node scripts/build-demo.mjs"
+    "build:css": "tailwindcss -c tailwind.config.cjs -i src/web/input.css -o src/web/kola.css --minify",
+    "build:demo": "npm run build:css && node scripts/build-demo.mjs"
   },
   "optionalDependencies": {
     "@whiskeysockets/baileys": "^6.7.0",
-    "whatsapp-web.js": "^1.26.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "whatsapp-web.js": "^1.26.0"
+  },
+  "devDependencies": {
+    "@phosphor-icons/web": "^2.1.1",
+    "tailwindcss": "^3.4.17"
   }
 }

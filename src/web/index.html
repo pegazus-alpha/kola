@@ -2,25 +2,21 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="kola-mode" content="demo">
-<meta name="theme-color" content="#f6f5f2">
 <title>Kola — copilote commercial WhatsApp</title>
+<script>try{const t=localStorage.getItem('kola-theme')||'auto';if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="vendor/phosphor/regular.css">
+<link rel="stylesheet" href="vendor/phosphor/fill.css">
+<link rel="stylesheet" href="kola.css">
 </head>
-<body>
-<div class="stage">
-  <div class="device">
-    <div class="screen" id="screen"><p class="loading">Kola</p></div>
-    <nav class="tabbar" id="tabbar"></nav>
-    <div class="layer" id="layer" hidden></div>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  </div>
-  <aside class="tester" id="tester"></aside>
-</div>
+<body class="h-full">
+<div id="app" class="flex h-dvh overflow-hidden"><p class="m-auto muted">Kola</p></div>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed inset-x-0 bottom-24 md:bottom-8 z-50 flex justify-center opacity-0 transition-opacity"><span class="rounded-xl bg-flag-ink text-white dark:bg-[#EDEBE6] dark:text-flag-ink px-4 py-2.5 text-sm shadow-pop"></span></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
