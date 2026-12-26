@@ -17,7 +17,7 @@ export default defineConfig({
     !DEMO &&
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg'],
+        includeAssets: ['favicon.svg', 'favicon.ico', 'icons/apple-touch-icon.png'],
         manifest: {
           name: 'Kola',
           short_name: 'Kola',
@@ -26,11 +26,16 @@ export default defineConfig({
           start_url: '/',
           display: 'standalone',
           background_color: '#ffffff',
-          theme_color: '#FECA02',
+          theme_color: '#FFFFFF',
           icons: [
-            { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            ...[48, 72, 96, 128, 144, 152, 192, 256, 384, 512].map((n) => ({
+              src: `/icons/icon-${n}.png`,
+              sizes: `${n}x${n}`,
+              type: 'image/png',
+              purpose: 'any',
+            })),
+            { src: '/icons/maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
         workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/pay\//] },

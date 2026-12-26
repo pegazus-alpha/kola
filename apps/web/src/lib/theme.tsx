@@ -7,7 +7,8 @@ const dark = () => matchMedia('(prefers-color-scheme: dark)');
 function apply(theme: Theme) {
   const isDark = theme === 'dark' || (theme === 'auto' && dark().matches);
   document.documentElement.classList.toggle('dark', isDark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#141413' : '#FECA02');
+  // Barre du navigateur et de l'app installée : même couleur que le fond, quel que soit le réglage du téléphone.
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', isDark ? '#141413' : '#FFFFFF'));
 }
 
 const ThemeContext = createContext<{ theme: Theme; setTheme: (t: Theme) => void }>({ theme: 'auto', setTheme: () => {} });
