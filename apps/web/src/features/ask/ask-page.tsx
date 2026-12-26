@@ -98,7 +98,9 @@ export function AskPage() {
     onError: (e: Error) => setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: e.message } : x))),
   });
   // La dernière question reste en haut de l'écran : on lit la réponse depuis son début.
-  useEffect(() => last.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), [turns]);
+  useEffect(() => {
+    last.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [turns]);
 
   const send = (text: string) => {
     const q = text.trim();

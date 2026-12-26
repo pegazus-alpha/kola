@@ -23,7 +23,9 @@ export function InboxPage() {
   useEffect(() => {
     if (!id && desktop && first) navigate(`/conversations/${first}`, { replace: true });
   }, [id, desktop, first, navigate]);
-  useEffect(() => setProfileOpen(false), [id]);
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [id]);
 
   return (
     <>

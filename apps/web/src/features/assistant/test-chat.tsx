@@ -20,7 +20,9 @@ export function TestChat({ ready, onConfigure }: { ready: boolean; onConfigure: 
     mutationFn: (history: Turn[]) => api.chat(history.map(({ role, content }) => ({ role, content }))),
     onSuccess: (r) => setTurns((t) => [...t, { role: 'assistant', content: r.text, meta: { sources: r.sources, handoff: r.handoff } }]),
   });
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [turns.length, ask.isPending]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [turns.length, ask.isPending]);
 
   const send = (text: string) => {
     const t = text.trim();
