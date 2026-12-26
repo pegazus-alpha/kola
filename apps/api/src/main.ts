@@ -9,7 +9,7 @@ const config = loadConfig();
 const { db, pool } = createDatabase(config.DATABASE_URL);
 await runMigrations(db);
 
-const whatsapp = new WhatsAppManager({ db, dataDir: config.DATA_DIR });
+const whatsapp = new WhatsAppManager({ db, dataDir: config.DATA_DIR, defaultDriver: config.WA_DEFAULT_DRIVER });
 const app = await buildApp({ db, config, clock: systemClock, gateway: whatsapp }, { whatsapp });
 await app.listen({ port: config.PORT, host: config.HOST });
 console.log(`Kola écoute sur le port ${config.PORT}`);

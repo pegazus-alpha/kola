@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
+import { PAYMENT_METHODS, type PaymentMethod } from '@kola/core';
+import { cn } from '@/lib/utils';
 import { api, type ContactView } from '@/lib/api';
 import { amountInput, parseInput, STAGES } from '@/lib/format';
 import { refreshContactViews, useContactAction, useUpdateContact } from '@/lib/queries';
@@ -94,38 +96,72 @@ export function EditContactDialog({ contact: c, ...props }: Props & { contact: C
   );
 }
 
+/** Paiement géré par le vendeur : on note ce qui est attendu, puis ce qui est reçu. Rien n'est envoyé au client. */
 export function PaymentDialog({ contact: c, ...props }: Props & { contact: ContactView }) {
-  const [operator, setOperator] = useState<'mtn' | 'orange'>('mtn');
-  const pay = useContactAction((id, arg: { amount: number; operator: 'mtn' | 'orange' }) => api.requestPayment(id, arg), 'Lien de paiement envoyé');
+  const [mode, setMode] = useState<'attendu' | 'recu'>(c.paymentDue ? 'recu' : 'attendu');
+  const [method, setMethod] = useState<PaymentMethod>('om');
+  const expect = useContactAction((id, arg: { amount: number; dueDate: string }) => api.expectPayment(id, arg), 'Paiement attendu noté');
+  const paid = useContactAction((id, arg: { amount: number; method: PaymentMethod }) => api.markPaid(id, arg), 'Paiement reçu noté');
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <Dialog title="Lien de paiement" description="Le client reçoit le lien sur WhatsApp." {...props}>
+    <Dialog title="Paiement" description="Vous gérez le paiement avec le client. Kola le note et en tient compte pour les relances." {...props}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          const amount = parseInput(new FormData(e.currentTarget).get('amount'));
+          const f = new FormData(e.currentTarget);
+          const amount = parseInput(f.get('amount'));
           if (!amount) return toast.error('Indiquez un montant');
-          pay.mutate({ id: c.id, arg: { amount, operator } }, { onSuccess: () => props.onOpenChange(false) });
+          const close = { onSuccess: () => props.onOpenChange(false) };
+          if (mode === 'attendu') expect.mutate({ id: c.id, arg: { amount, dueDate: String(f.get('dueDate') || today) } }, close);
+          else paid.mutate({ id: c.id, arg: { amount, method } }, close);
         }}
       >
-        <Input
-          name="amount"
-          inputMode="numeric"
-          aria-label="Montant en francs"
-          className="h-14 text-center font-mono text-2xl"
-          defaultValue={amountInput(c.paymentDue?.amount ?? c.quoteAmount)}
-          required
-        />
         <Segmented
-          value={operator}
-          onChange={setOperator}
+          value={mode}
+          onChange={setMode}
           options={[
-            { value: 'mtn', label: 'MTN MoMo' },
-            { value: 'orange', label: 'Orange Money' },
+            { value: 'attendu', label: 'Attendu' },
+            { value: 'recu', label: 'Reçu' },
           ]}
         />
-        <Button size="lg" className="w-full" disabled={pay.isPending}>
-          Envoyer le lien
+        <Field label="Montant (F)">
+          <Input
+            name="amount"
+            inputMode="numeric"
+            className="h-14 text-center font-mono text-2xl"
+            defaultValue={amountInput(c.paymentDue?.amount ?? c.quoteAmount)}
+            required
+          />
+        </Field>
+        {mode === 'attendu' ? (
+          <Field label="Date prévue">
+            <Input name="dueDate" type="date" defaultValue={c.paymentDue ? String(c.paymentDue.dueDate).slice(0, 10) : today} required />
+          </Field>
+        ) : (
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-fg-2">Moyen de paiement</span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Moyen de paiement">
+              {(Object.keys(PAYMENT_METHODS) as PaymentMethod[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m}
+                  onClick={() => setMethod(m)}
+                  className={cn(
+                    'h-11 rounded-control border px-3 text-left text-[15px] transition-colors',
+                    method === m ? 'border-flag-gold bg-accent-soft font-medium' : 'border-line hover:bg-fg/[.03]',
+                  )}
+                >
+                  {PAYMENT_METHODS[m]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <Button size="lg" className="w-full" disabled={expect.isPending || paid.isPending}>
+          Enregistrer
         </Button>
       </form>
     </Dialog>

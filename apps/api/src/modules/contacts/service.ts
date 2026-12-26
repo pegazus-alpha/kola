@@ -6,21 +6,17 @@ import {
   applyOutbound,
   bigQuoteThreshold,
   classifyMessage,
-  formatFCFA,
   isoDay,
   normalizePhone,
   type Author,
+  type PaymentMethod,
   type ContactPatch,
   type Stage,
 } from '@kola/core';
 import type { AppContext } from '../../context.js';
 import { contacts, messages, organizations, payments, type Contact, type Message, type Organization } from '../../db/schema.js';
 import { badRequest, notFound } from '../../lib/errors.js';
-import { paymentRef } from '../../lib/tokens.js';
 import { contactView, messageView, toState, type ContactView } from './view.js';
-
-const OPERATORS = { mtn: 'MTN MoMo', orange: 'Orange Money' } as const;
-export type Operator = keyof typeof OPERATORS;
 
 export interface ContactInput {
   name?: string;
@@ -57,7 +53,7 @@ function toRow(p: ContactPatch): Partial<typeof contacts.$inferInsert> {
   return row;
 }
 
-export function createContactsService({ db, clock, config, gateway }: AppContext) {
+export function createContactsService({ db, clock, gateway }: AppContext) {
   async function organization(orgId: string): Promise<Organization> {
     const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId));
     if (!org) throw notFound('Entreprise');
@@ -230,7 +226,8 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
     /** Envoie un message au client sur WhatsApp et met la fiche à jour. */
     async send(orgId: string, id: string, body: string, author: Exclude<Author, 'client'> = 'humain') {
       const c = await find(orgId, id);
-      const result = await gateway.send(orgId, c.phone, body);
+      // Conversation du mode démonstration : rien ne part sur WhatsApp.
+      const result = c.source === 'demo' ? { ok: true as const } : await gateway.send(orgId, c.phone, body);
       const message = await record(c, 'out', author, body, { delivered: result.ok, error: result.error ?? null });
       const updated = result.ok ? await save(c, applyOutbound(toState(c), body, author, clock())) : c;
       return { message: messageView(message), contact: await view(await organization(orgId), updated) };
@@ -246,7 +243,7 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
     },
 
     /** Message reçu sur WhatsApp : crée la fiche au besoin, lit l'intention et met la fiche à jour. */
-    async receive(orgId: string, input: { phone: string; name?: string; body: string }) {
+    async receive(orgId: string, input: { phone: string; name?: string; body: string; demo?: boolean }) {
       const phone = normalizePhone(input.phone);
       if (!phone) throw badRequest('Numéro de téléphone invalide');
       const now = clock();
@@ -258,7 +255,14 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
       if (!c) {
         [c] = await db
           .insert(contacts)
-          .values({ organizationId: orgId, phone, name: input.name ?? '', source: 'whatsapp', lastIntent: 'nouveau', createdAt: now })
+          .values({
+            organizationId: orgId,
+            phone,
+            name: input.name ?? '',
+            source: input.demo ? 'demo' : 'whatsapp',
+            lastIntent: 'nouveau',
+            createdAt: now,
+          })
           .returning();
       }
       const analysis = classifyMessage(input.body, now);
@@ -296,43 +300,33 @@ export function createContactsService({ db, clock, config, gateway }: AppContext
       return organization(orgId);
     },
 
-    /** Lien de paiement MoMo ou Orange Money, envoyé au client sur WhatsApp. */
-    async requestPayment(orgId: string, id: string, input: { amount: number; operator: Operator }) {
-      const org = await organization(orgId);
-      const c = await find(orgId, id);
-      const ref = paymentRef();
-      const [payment] = await db
-        .insert(payments)
-        .values({ organizationId: orgId, contactId: id, ref, amount: input.amount, operator: input.operator, createdAt: clock() })
-        .returning();
-      const number = input.operator === 'orange' ? org.orangeNumber : org.mtnNumber;
-      const op = OPERATORS[input.operator];
-      const lines = [
-        `Voici le lien pour régler ${formatFCFA(input.amount)} par ${op} : ${config.APP_URL.replace(/\/$/, '')}/pay/${ref}`,
-        `Référence : ${ref}`,
-      ];
-      if (number) lines.push(`Numéro ${op} : ${number} (${org.name})`);
-      await save(c, {
-        paymentDue: { amount: input.amount, dueDate: isoDay(clock()), status: 'en_attente', paymentId: payment!.id },
-        ...(c.stage !== 'client' && { stage: 'gagne' }),
-      });
-      return service.send(orgId, id, lines.join('\n'), 'humain');
+    /** Efface les conversations du mode démonstration. */
+    async clearDemo(orgId: string) {
+      await db.delete(contacts).where(and(eq(contacts.organizationId, orgId), eq(contacts.source, 'demo')));
     },
 
-    async confirmPayment(orgId: string, paymentId: string) {
-      const [p] = await db
-        .select()
-        .from(payments)
-        .where(and(eq(payments.organizationId, orgId), eq(payments.id, paymentId)));
-      if (!p) throw notFound('Paiement');
-      await db.update(payments).set({ status: 'paye', paidAt: clock() }).where(eq(payments.id, p.id));
-      const c = await find(orgId, p.contactId);
-      await save(c, { paymentDue: null, stage: 'client', quoteAmount: null, quoteSentAt: null, promiseDate: null, lastIntent: null });
-      return service.send(orgId, c.id, `Paiement de ${formatFCFA(p.amount)} bien reçu (réf. ${p.ref}). Merci pour votre confiance.`, 'agent');
+    /** Paiement attendu : noté sur la fiche, rien n'est envoyé au client. */
+    async expectPayment(orgId: string, id: string, input: { amount: number; dueDate: string }) {
+      const c = await find(orgId, id);
+      const updated = await save(c, {
+        paymentDue: { amount: input.amount, dueDate: isoDay(input.dueDate), status: 'en_attente' },
+        ...(c.stage !== 'client' && { stage: 'gagne' }),
+      });
+      return view(await organization(orgId), updated);
+    },
+
+    /** Le vendeur note un paiement reçu (OM, MoMo, virement, espèces ou chèque). Rien n'est envoyé au client. */
+    async markPaid(orgId: string, id: string, input: { amount: number; method: PaymentMethod }) {
+      const c = await find(orgId, id);
+      await db
+        .insert(payments)
+        .values({ organizationId: orgId, contactId: id, amount: input.amount, method: input.method, paidAt: clock(), createdAt: clock() });
+      const updated = await save(c, { paymentDue: null, stage: 'client', quoteAmount: null, quoteSentAt: null, promiseDate: null, lastIntent: null });
+      return view(await organization(orgId), updated);
     },
 
     async payments(orgId: string) {
-      return db.select().from(payments).where(eq(payments.organizationId, orgId)).orderBy(desc(payments.createdAt));
+      return db.select().from(payments).where(eq(payments.organizationId, orgId)).orderBy(desc(payments.paidAt));
     },
   };
   return service;

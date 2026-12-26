@@ -92,20 +92,39 @@ describe('fiches et conversations', () => {
 });
 
 describe('paiement', () => {
-  it('envoie un lien et confirme la réception', async () => {
+  it('note un paiement attendu puis reçu, sans rien envoyer au client', async () => {
     const { cookie } = await signup(t.app, 'pay@test.cm');
     const headers = { cookie };
-    await t.app.inject({ method: 'PATCH', url: '/api/organization', headers, payload: { mtnNumber: '670 00 00 00' } });
     const c = (await t.app.inject({ method: 'POST', url: '/api/contacts', headers, payload: { name: 'Mme Abena', phone: '697887766' } })).json();
-    const res = (
-      await t.app.inject({ method: 'POST', url: `/api/contacts/${c.id}/payment-request`, headers, payload: { amount: 95_000, operator: 'mtn' } })
+    const sentBefore = t.gateway.sent.length;
+    const expected = (
+      await t.app.inject({
+        method: 'POST',
+        url: `/api/contacts/${c.id}/payment-expected`,
+        headers,
+        payload: { amount: 95_000, dueDate: '2027-01-10' },
+      })
     ).json();
-    expect(res.message.body).toMatch(/https:\/\/kola\.test\/pay\/KOLA-/);
-    expect(res.contact.stage).toBe('gagne');
+    expect(expected).toMatchObject({ stage: 'gagne', paymentDue: { amount: 95_000, dueDate: '2027-01-10', status: 'en_attente' } });
+    const paid = (
+      await t.app.inject({ method: 'POST', url: `/api/contacts/${c.id}/paid`, headers, payload: { amount: 95_000, method: 'om' } })
+    ).json();
+    expect(paid).toMatchObject({ stage: 'client', paymentDue: null });
     const [payment] = (await t.app.inject({ url: '/api/payments', headers })).json();
-    const page = await t.app.inject({ url: `/pay/${payment.ref}` });
-    expect(page.body).toContain('670 00 00 00');
-    const done = (await t.app.inject({ method: 'POST', url: `/api/payments/${payment.id}/confirm`, headers })).json();
-    expect(done.contact.stage).toBe('client');
+    expect(payment).toMatchObject({ amount: 95_000, method: 'om' });
+    expect(t.gateway.sent.length).toBe(sentBefore);
+    expect((await t.app.inject({ url: '/pay/KOLA-ABC' })).statusCode).toBe(404);
+  });
+
+  it('refuse un moyen de paiement inconnu', async () => {
+    const { cookie } = await signup(t.app, 'pay2@test.cm');
+    const c = (await t.app.inject({ method: 'POST', url: '/api/contacts', headers: { cookie }, payload: { phone: '697887700' } })).json();
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `/api/contacts/${c.id}/paid`,
+      headers: { cookie },
+      payload: { amount: 1000, method: 'paypal' },
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

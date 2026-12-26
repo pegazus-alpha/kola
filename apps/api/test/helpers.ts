@@ -16,6 +16,7 @@ export async function setup(options: { whatsapp?: (db: ReturnType<typeof createD
     DATABASE_URL: TEST_DB,
     APP_URL: 'https://kola.test',
     ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+    ADMIN_EMAILS: 'admin@kola.test',
   });
   const { db, pool } = createDatabase(TEST_DB);
   await runMigrations(db);
@@ -35,6 +36,14 @@ export async function setup(options: { whatsapp?: (db: ReturnType<typeof createD
       await pool.end();
     },
   };
+}
+
+/** Corps multipart d'un fichier, pour tester l'import de documents. */
+export function filePayload(filename: string, type: string, content: Buffer) {
+  const boundary = '----kola-test';
+  const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${type}\r\n\r\n`);
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return { payload: Buffer.concat([head, content, tail]), headers: { 'content-type': `multipart/form-data; boundary=${boundary}` } };
 }
 
 /** Crée un compte et rend le cookie de session à renvoyer. */

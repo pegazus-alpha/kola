@@ -1,5 +1,5 @@
 import { FileDoc, FilePdf, FileText, Plus, TextAa, Trash, UploadSimple } from '@phosphor-icons/react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -63,15 +63,33 @@ function PasteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
   );
 }
 
+/** Ce que Kola a vraiment lu dans une source : on vérifie d'un coup d'œil qu'un PDF ou un Word a été bien compris. */
+function SourceDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const { data } = useQuery({ queryKey: ['knowledge', id], queryFn: () => api.knowledgeSource(id!), enabled: !!id });
+  return (
+    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()} title={data?.title ?? 'Source'} description="Le début du texte que Kola a appris.">
+      {data ? (
+        <p className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-control bg-fg/[.04] p-3 text-sm leading-6">{data.excerpt}</p>
+      ) : (
+        <Skeleton className="h-40" />
+      )}
+    </Dialog>
+  );
+}
+
 export function KnowledgeSection() {
   const { data, isPending } = useKnowledge();
   const accepted = useProviders().data?.acceptedFiles ?? '.pdf,.docx,.txt';
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [pasting, setPasting] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
-      for (const f of files) await api.addKnowledgeFile(f);
+      for (const f of files)
+        await api.addKnowledgeFile(f).catch((e: Error) => {
+          throw new Error(files.length > 1 ? `${f.name} : ${e.message}` : e.message);
+        });
     },
     onSuccess: (_d, files) => toast(files.length > 1 ? `${files.length} fichiers appris` : 'Fichier appris'),
     onError: (e: Error) => toast.error(e.message),
@@ -121,15 +139,22 @@ export function KnowledgeSection() {
         )}
         <ul className="divide-y divide-line border-t border-line empty:hidden">
           {data?.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 px-3 py-2.5">
-              <SourceIcon s={s} />
-              <div className="min-w-0 flex-1">
-                <b className="block truncate text-[15px] font-medium">{s.title}</b>
-                <span className="text-xs text-fg-3">
-                  {size(s.chars)} · {shortDate(s.createdAt)}
-                </span>
-              </div>
-              <Button variant="ghost" size="icon-sm" aria-label={`Retirer ${s.title}`} onClick={() => remove.mutate(s.id)}>
+            <li key={s.id} className="flex items-center gap-1 pl-3">
+              <button
+                type="button"
+                onClick={() => setViewing(s.id)}
+                className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left"
+                aria-label={`Voir ce que Kola a lu dans ${s.title}`}
+              >
+                <SourceIcon s={s} />
+                <div className="min-w-0 flex-1">
+                  <b className="block truncate text-[15px] font-medium">{s.title}</b>
+                  <span className="text-xs text-fg-3">
+                    {size(s.chars)} · {shortDate(s.createdAt)}
+                  </span>
+                </div>
+              </button>
+              <Button variant="ghost" size="icon-sm" className="mr-1.5" aria-label={`Retirer ${s.title}`} onClick={() => remove.mutate(s.id)}>
                 <Trash />
               </Button>
             </li>
@@ -137,6 +162,7 @@ export function KnowledgeSection() {
         </ul>
       </div>
       <PasteDialog open={pasting} onOpenChange={setPasting} />
+      <SourceDialog id={viewing} onClose={() => setViewing(null)} />
     </section>
   );
 }

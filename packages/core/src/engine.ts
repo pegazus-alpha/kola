@@ -25,7 +25,7 @@ export const LEVELS = {
   2: { key: 'attend', label: 'Attend une réponse' },
   3: { key: 'devis', label: 'Devis à relancer' },
   4: { key: 'reviendra', label: 'Va revenir' },
-  5: { key: 'gros_devis', label: 'Gros devis' },
+  5: { key: 'gros_devis', label: 'Grosse commande' },
   6: { key: 'disparu', label: 'Sans nouvelles' },
 } as const;
 export type Level = keyof typeof LEVELS;
@@ -195,7 +195,7 @@ export function computeWake(c: ContactSnapshot, now: Date = new Date(), opts: { 
     return res(
       big ? 5 : 4,
       addDays(lastIn, days),
-      `A dit qu'il reviendrait ${formatAgo(lastIn, now)}${big ? ' · gros devis, relance discrète' : ''}`,
+      `A dit qu'il reviendrait ${formatAgo(lastIn, now)}${big ? ' · grosse commande, relance discrète' : ''}`,
     );
   }
   // Disparu : plusieurs relances sans aucune réponse.
@@ -210,7 +210,7 @@ export function computeWake(c: ContactSnapshot, now: Date = new Date(), opts: { 
       return res(
         5,
         addDays(lastContact, R.bigQuoteDays),
-        `Gros devis (${formatFCFA(c.quoteAmount)}) envoyé ${formatAgo(sent, now)} · on reste discret`,
+        `Grosse commande (devis de ${formatFCFA(c.quoteAmount)}) envoyée ${formatAgo(sent, now)} · on reste discret`,
       );
     }
     const base = followUps > 0 ? R.reasonableRepeatDays : R.reasonableQuoteDays;
@@ -248,7 +248,7 @@ export function suggestFollowUp(c: ContactSnapshot, wake: Wake | null, business:
     case 'promesse':
       if (c.paymentDue) {
         const when = wake.overdueDays ? 'le ' + formatDay(c.paymentDue.dueDate) : "aujourd'hui";
-        return `${hello}j'espère que vous allez bien. Je me permets de vous rappeler le règlement de ${formatFCFA(c.paymentDue.amount)} prévu ${when}. Je peux vous envoyer le lien de paiement MoMo ou Orange Money si c'est plus simple.`;
+        return `${hello}j'espère que vous allez bien. Je me permets de vous rappeler le règlement de ${formatFCFA(c.paymentDue.amount)} prévu ${when}.`;
       }
       return `${hello}j'espère que vous allez bien. Comme convenu, je reviens vers vous${amt ? ` au sujet du devis de ${amt}` : ''}. Avez-vous pu avancer de votre côté ?`;
     case 'attend':

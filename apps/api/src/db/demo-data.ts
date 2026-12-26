@@ -22,7 +22,7 @@ export const DEMO_CATALOG = [
 export const DEMO_ASSISTANT = {
   assistantName: 'Awa',
   assistantInstructions:
-    'Toujours vouvoyer le client.\nNe jamais promettre de livraison le dimanche.\nAprès un accord, proposer le paiement par MTN MoMo ou Orange Money.',
+    'Toujours vouvoyer le client.\nNe jamais promettre de livraison le dimanche.\nToujours donner le prix au sac et le délai de livraison.',
 };
 
 export const DEMO_KNOWLEDGE = [

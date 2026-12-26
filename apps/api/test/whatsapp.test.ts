@@ -30,7 +30,7 @@ beforeAll(async () => {
     method: 'PUT',
     url: '/api/assistant/settings',
     headers,
-    payload: { provider: 'custom', baseUrl: ai.baseUrl, model: 'm', apiKey: 'bonne-cle' },
+    payload: { provider: 'custom', baseUrl: ai.baseUrl, model: 'modele-a', apiKey: 'bonne-cle' },
   });
 });
 afterAll(async () => {
@@ -40,7 +40,7 @@ afterAll(async () => {
 
 describe('connexion par QR', () => {
   it('montre un QR puis le numéro relié', async () => {
-    const res = await t.app.inject({ method: 'POST', url: '/api/whatsapp/connect', headers, payload: { driver: 'baileys' } });
+    const res = await t.app.inject({ method: 'POST', url: '/api/whatsapp/connect', headers });
     expect(res.statusCode).toBe(200);
     await wait();
     let status = (await t.app.inject({ url: '/api/whatsapp', headers })).json();
@@ -75,7 +75,7 @@ describe('réponses automatiques', () => {
     await driver().receive({ text: 'Je veux parler au patron' });
     await wait(300);
     const sent = driver().sent;
-    expect(sent.some((m) => m.phone === '237677112233' && m.text.startsWith('Je transmets'))).toBe(true);
+    expect(sent.some((m) => m.phone === '237677112233' && m.text.includes('Je transmets à Paul'))).toBe(true);
     const alert = sent.find((m) => m.phone === '237690112233');
     expect(alert?.text).toMatch(/a besoin de vous/);
     expect(alert?.text).toContain('https://kola.test/conversations/');
@@ -106,6 +106,67 @@ describe('réponses automatiques', () => {
     ).json();
     expect(res.message.delivered).toBe(true);
     expect(driver().sent.at(-1)).toEqual({ phone: '237677112233', text: 'Bonjour, Paul à l’appareil.' });
+  });
+});
+
+describe('sujets réservés au vendeur', () => {
+  it('passe la main pour un paiement sans demander à l’IA', async () => {
+    const before = ai.requests.length;
+    await driver().receive({ phone: '237655001122', name: 'Mme Ewane', text: 'Je peux payer par OM ?' });
+    await wait(300);
+    expect(ai.requests.length).toBe(before);
+    expect(driver().sent.some((m) => m.phone === '237655001122' && m.text.endsWith('qui vous répond très vite pour le paiement.'))).toBe(true);
+    expect(driver().sent.at(-1)).toMatchObject({ phone: '237690112233', text: expect.stringMatching(/Mme Ewane a besoin de vous \(paiement\)/) });
+  });
+});
+
+describe('administration', () => {
+  it('réserve la page admin aux administrateurs', async () => {
+    expect((await t.app.inject({ url: '/api/admin/organizations', headers })).statusCode).toBe(403);
+  });
+
+  it('change la bibliothèque d’une entreprise, qui rescanne un QR', async () => {
+    const admin = { cookie: (await signup(t.app, 'admin@kola.test')).cookie };
+    expect((await t.app.inject({ url: '/api/auth/me', headers: admin })).json().isAdmin).toBe(true);
+    const list = (await t.app.inject({ url: '/api/admin/organizations', headers: admin })).json();
+    const org = list.find((o: { ownerEmail: string }) => o.ownerEmail === 'wa@test.cm');
+    expect(org.whatsapp).toMatchObject({ state: 'connecte', driver: 'baileys' });
+    const res = await t.app.inject({
+      method: 'PUT',
+      url: `/api/admin/organizations/${org.id}/whatsapp-driver`,
+      headers: admin,
+      payload: { driver: 'wwebjs' },
+    });
+    expect(res.json()).toMatchObject({ driver: 'wwebjs', state: 'qr' });
+    driver().scanned();
+    await wait();
+    expect((await t.app.inject({ url: '/api/whatsapp', headers })).json()).toMatchObject({ state: 'connecte', driver: 'wwebjs' });
+  });
+});
+
+describe('incidents de connexion', () => {
+  it('montre l’erreur quand WhatsApp est injoignable, puis permet de réessayer', async () => {
+    driver().unreachable();
+    const status = (await t.app.inject({ url: '/api/whatsapp', headers })).json();
+    expect(status).toMatchObject({ state: 'erreur', error: expect.stringMatching(/joindre WhatsApp/) });
+    const again = (await t.app.inject({ method: 'POST', url: '/api/whatsapp/connect', headers })).json();
+    expect(again.state).not.toBe('erreur');
+    driver().scanned();
+    await wait();
+  });
+
+  it('demande un nouveau QR quand le téléphone retire l’appareil', async () => {
+    driver().unlinkedFromPhone();
+    await wait();
+    expect((await t.app.inject({ url: '/api/whatsapp', headers })).json()).toMatchObject({ state: 'deconnecte' });
+    const rows = await t.db.select().from(whatsappConnections).where(eq(whatsappConnections.active, true));
+    expect(rows.find((r) => r.phone === '237690000000')).toBeUndefined();
+    const res = (await t.app.inject({ method: 'POST', url: '/api/whatsapp/connect', headers })).json();
+    await wait();
+    expect((await t.app.inject({ url: '/api/whatsapp', headers })).json().state).toBe('qr');
+    expect(res.driver).toBe('wwebjs');
+    driver().scanned();
+    await wait();
   });
 });
 

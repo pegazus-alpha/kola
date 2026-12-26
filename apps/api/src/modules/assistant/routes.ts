@@ -42,6 +42,7 @@ export function assistantRoutes(app: FastifyInstance, assistant: AssistantServic
     );
 
     r.get('/api/knowledge', async (req) => knowledge.list(org(req)));
+    r.get('/api/knowledge/:id', async (req) => knowledge.preview(org(req), idParam.parse(req.params).id));
     r.post('/api/knowledge/text', async (req, reply) => {
       const body = z.object({ title: z.string().max(120).default(''), text: z.string().min(1).max(400_000) }).parse(req.body);
       reply.code(201);

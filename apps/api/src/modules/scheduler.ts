@@ -8,6 +8,8 @@ import type { OwnerService } from './owner/service.js';
 
 /** Heure à partir de laquelle Kola envoie seul les relances du jour. */
 export const AUTO_FOLLOW_UP_HOUR = 9;
+/** Après cette heure, les relances du jour non envoyées (WhatsApp coupé) attendent le lendemain. */
+export const LAST_FOLLOW_UP_HOUR = 18;
 
 export function createScheduler(ctx: AppContext, contacts: ContactsService, owner: OwnerService, log: (m: string, e?: unknown) => void) {
   const { db, clock, gateway } = ctx;
@@ -20,7 +22,7 @@ export function createScheduler(ctx: AppContext, contacts: ContactsService, owne
   }
 
   async function weeklyReport(org: typeof organizations.$inferSelect, s: OrgSettings, now: Date) {
-    if (!s.weeklyReport || now.getDay() !== 1 || now.getHours() < s.briefingHour) return false;
+    if (!s.weeklyReport || now.getDay() !== 1 || now.getHours() < s.briefingHour || !gateway.isConnected(org.id)) return false;
     if (s.lastReportAt && now.getTime() - new Date(s.lastReportAt).getTime() < 6 * 86_400_000) return false;
     const phone = normalizePhone(org.ownerPhone);
     if (!phone) return false;
@@ -29,17 +31,21 @@ export function createScheduler(ctx: AppContext, contacts: ContactsService, owne
     return sent.ok;
   }
 
-  /** Envoie les relances proposées du jour, sauf aux clients qu'un humain suit et aux gros devis, laissés au vendeur. */
+  /** Envoie les relances proposées du jour, sauf aux clients qu'un humain suit et aux grosses commandes, laissés au vendeur. */
   async function autoFollowUps(org: typeof organizations.$inferSelect, s: OrgSettings, now: Date) {
     const day = isoDay(now);
     if (!s.autoFollowUp || now.getHours() < AUTO_FOLLOW_UP_HOUR || s.lastAutoFollowUpDay === day) return 0;
+    // WhatsApp coupé : on attend qu'il revienne, au plus tard jusqu'à 18 h, plutôt que de noter la journée comme faite.
+    if (!gateway.isConnected(org.id)) {
+      if (now.getHours() >= LAST_FOLLOW_UP_HOUR) await patch(org.id, s, { lastAutoFollowUpDay: day });
+      return 0;
+    }
     const due = (await contacts.today(org.id)).filter((c) => c.suggestion && !c.handoff && c.wake?.key !== 'gros_devis');
     const done: string[] = [];
     for (const c of due) {
       const res = await contacts.followUp(org.id, c.id).catch((e) => log('Relance automatique impossible', e));
       if (res?.message.delivered) done.push(c.name || formatPhone(c.phone));
     }
-    // Le jour est noté même si WhatsApp est coupé : on ne rattrape pas les relances en rafale plus tard.
     await patch(org.id, s, { lastAutoFollowUpDay: day });
     const phone = normalizePhone(org.ownerPhone);
     if (done.length && phone)

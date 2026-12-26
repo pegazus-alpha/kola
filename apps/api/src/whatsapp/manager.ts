@@ -16,6 +16,10 @@ import type { MessageGateway, SendResult } from './gateway.js';
 export interface WhatsAppStatus {
   state: ConnectionState;
   driver: DriverName | null;
+  /** Ce qui empêche la connexion, à montrer tel quel. */
+  error: string | null;
+  /** Aperçu sans serveur seulement : WhatsApp y est simulé. */
+  simulated?: boolean;
   phone: string | null;
   /** QR à scanner, en image (data URL), tant que l'état vaut « qr ». */
   qr: string | null;
@@ -26,11 +30,14 @@ interface Session {
   state: ConnectionState;
   phone: string | null;
   qr: string | null;
+  error: string | null;
 }
 
 export interface ManagerOptions {
   db: Database;
   dataDir: string;
+  /** Bibliothèque des entreprises pour lesquelles l'administrateur n'a rien choisi. */
+  defaultDriver?: DriverName;
   log?: (msg: string, err?: unknown) => void;
   loadDriver?: (name: DriverName, options: DriverOptions) => Promise<WhatsAppDriver>;
 }
@@ -55,17 +62,29 @@ export class WhatsAppManager implements MessageGateway {
   status(organizationId: string): WhatsAppStatus {
     const s = this.sessions.get(organizationId);
     return s
-      ? { state: s.state, driver: s.driver.name, phone: s.phone, qr: s.state === 'qr' ? s.qr : null }
-      : { state: 'arrete', driver: null, phone: null, qr: null };
+      ? { state: s.state, driver: s.driver.name, phone: s.phone, qr: s.state === 'qr' ? s.qr : null, error: s.state === 'erreur' ? s.error : null }
+      : { state: 'arrete', driver: null, phone: null, qr: null, error: null };
   }
 
-  async connect(organizationId: string, name: DriverName): Promise<WhatsAppStatus> {
+  isConnected(organizationId: string): boolean {
+    return this.sessions.get(organizationId)?.state === 'connecte';
+  }
+
+  /** Bibliothèque retenue pour une entreprise : celle choisie par l'administrateur, sinon celle par défaut. */
+  async driverOf(organizationId: string): Promise<DriverName> {
+    const [row] = await this.o.db.select().from(whatsappConnections).where(eq(whatsappConnections.organizationId, organizationId));
+    return row?.driver ?? this.o.defaultDriver ?? 'baileys';
+  }
+
+  /** L'entreprise relie son numéro : elle ne choisit rien, la bibliothèque est celle de l'administrateur. */
+  async connect(organizationId: string, name?: DriverName): Promise<WhatsAppStatus> {
+    const driver = name ?? (await this.driverOf(organizationId));
     const current = this.sessions.get(organizationId);
-    if (current && current.driver.name === name && current.state !== 'deconnecte') return this.status(organizationId);
+    if (current && current.driver.name === driver && !['deconnecte', 'erreur', 'arrete'].includes(current.state)) return this.status(organizationId);
     await current?.driver.stop();
-    const sessionDir = path.resolve(this.o.dataDir, 'whatsapp', organizationId, name);
-    const session: Session = { state: 'connexion', phone: null, qr: null, driver: undefined as unknown as WhatsAppDriver };
-    session.driver = await this.load(name, {
+    const sessionDir = path.resolve(this.o.dataDir, 'whatsapp', organizationId, driver);
+    const session: Session = { state: 'connexion', phone: null, qr: null, error: null, driver: undefined as unknown as WhatsAppDriver };
+    session.driver = await this.load(driver, {
       sessionDir,
       events: {
         onState: (state) => (session.state = state),
@@ -77,23 +96,47 @@ export class WhatsAppManager implements MessageGateway {
         onReady: (phone) => {
           session.phone = phone;
           session.qr = null;
-          void this.save(organizationId, { driver: name, phone, active: true });
+          void this.save(organizationId, { driver, phone, active: true });
         },
         onClosed: (loggedOut) => {
-          if (loggedOut) void this.save(organizationId, { driver: name, active: false });
+          if (loggedOut) {
+            session.phone = null;
+            void this.save(organizationId, { driver, active: false });
+          }
         },
         onMessage: (message) => {
           this.handler(organizationId, message).catch((e) => this.log(`Message entrant non traité (${organizationId})`, e));
         },
         onError: (e) => this.log(`WhatsApp (${organizationId})`, e),
+        onFailed: (message) => {
+          session.state = 'erreur';
+          session.error = message;
+          void session.driver.stop();
+        },
       },
     });
     this.sessions.set(organizationId, session);
-    await this.save(organizationId, { driver: name, active: true });
+    await this.save(organizationId, { driver, active: true });
     session.driver.start().catch((e) => {
-      session.state = 'deconnecte';
+      session.state = 'erreur';
+      session.error = `La connexion n’a pas pu démarrer : ${e instanceof Error ? e.message.slice(0, 160) : 'erreur inconnue'}`;
       this.log(`Connexion WhatsApp impossible (${organizationId})`, e);
     });
+    return this.status(organizationId);
+  }
+
+  /**
+   * Changement de bibliothèque par l'administrateur. Les deux gardent des sessions distinctes :
+   * si le numéro était relié, l'entreprise devra scanner un nouveau QR.
+   */
+  async setDriver(organizationId: string, name: DriverName): Promise<WhatsAppStatus> {
+    const s = this.sessions.get(organizationId);
+    await this.save(organizationId, { driver: name, active: !!s });
+    if (s && s.driver.name !== name) {
+      this.sessions.delete(organizationId);
+      await s.driver.logout().catch(() => undefined);
+      return this.connect(organizationId, name);
+    }
     return this.status(organizationId);
   }
 
@@ -102,7 +145,7 @@ export class WhatsAppManager implements MessageGateway {
     const s = this.sessions.get(organizationId);
     this.sessions.delete(organizationId);
     await s?.driver.logout();
-    await this.save(organizationId, { driver: s?.driver.name ?? 'baileys', active: false });
+    await this.save(organizationId, { driver: s?.driver.name ?? (await this.driverOf(organizationId)), active: false });
     return this.status(organizationId);
   }
 
@@ -110,6 +153,17 @@ export class WhatsAppManager implements MessageGateway {
   async restore(): Promise<void> {
     const rows = await this.o.db.select().from(whatsappConnections).where(eq(whatsappConnections.active, true));
     for (const row of rows) await this.connect(row.organizationId, row.driver).catch((e) => this.log('Reprise WhatsApp impossible', e));
+  }
+
+  /** État de toutes les entreprises, pour la page d'administration. */
+  async overview(): Promise<Map<string, WhatsAppStatus & { driver: DriverName }>> {
+    const rows = await this.o.db.select().from(whatsappConnections);
+    const saved = new Map(rows.map((r) => [r.organizationId, r]));
+    const out = new Map<string, WhatsAppStatus & { driver: DriverName }>();
+    for (const [id, row] of saved)
+      out.set(id, { ...this.status(id), driver: this.sessions.get(id)?.driver.name ?? row.driver, phone: this.status(id).phone ?? row.phone });
+    for (const id of this.sessions.keys()) if (!out.has(id)) out.set(id, { ...this.status(id), driver: this.sessions.get(id)!.driver.name });
+    return out;
   }
 
   async shutdown(): Promise<void> {

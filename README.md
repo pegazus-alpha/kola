@@ -6,11 +6,13 @@ Assistant commercial sur WhatsApp pour les PME. Kola répond aux clients, tient 
 
 - Comptes par entreprise : chaque PME a ses données, isolées des autres.
 - Conversations, fiches clients et relances du jour, avec le message de relance proposé.
-- Moteur de priorités : promesses datées, devis qui vieillissent, gros devis traités avec discrétion, clients qui ne répondent plus.
-- Liens de paiement MTN MoMo et Orange Money, avec une page publique pour le client.
+- Moteur de priorités : promesses datées, devis qui vieillissent, grosses commandes traitées avec discrétion, clients qui ne répondent plus.
+- Paiements notés par le vendeur (Orange Money, MTN MoMo, virement, espèces, chèque) : Kola n'envoie aucun lien et ne donne aucun numéro de paiement.
+- Passage de main : quand un client parle de paiement, de rendez-vous, de réclamation, de prix ou demande quelqu'un (ou d'un cas ajouté par l'entreprise), Kola le prévient poliment et alerte le propriétaire. Pareil si aucune IA n'est prête ou si elle échoue.
 - Assistant à entraîner : choix du fournisseur d'IA (Gemini, Groq, OpenRouter, Mistral, OpenAI ou toute API compatible OpenAI), clé collée dans l'app et chiffrée en base, documents PDF, Word et texte, consignes clés, discussion de test qui montre d'où vient chaque réponse.
-- WhatsApp : chaque entreprise relie son numéro en scannant un QR, avec Baileys (sans navigateur) ou whatsapp-web.js. Kola répond seul aux clients, met leur fiche à jour, passe la main au vendeur quand il le faut et prévient le propriétaire sur WhatsApp.
+- WhatsApp : chaque entreprise relie son numéro en scannant un QR. L'administrateur de Kola choisit Baileys (sans navigateur) ou whatsapp-web.js pour chaque entreprise, sur la page Administration (comptes listés dans ADMIN_EMAILS). Kola répond seul aux clients, met leur fiche à jour, passe la main au vendeur quand il le faut et prévient le propriétaire sur WhatsApp.
 - Assistant du propriétaire, dans l'app (écran Demander) ou sur WhatsApp : qui relancer aujourd'hui, qui attend une réponse, paiements et devis en cours, rapport de la semaine. Chaque client cité s'ouvre en un clic.
+- Mode démonstration dans Réglages, éteint par défaut : on écrit comme un client et on voit Kola répondre, sans rien envoyer sur WhatsApp.
 - Rapport de la semaine le lundi et relances automatiques le matin, si l'entreprise les active.
 - App web installable sur téléphone, en mode clair ou sombre, adaptée au téléphone, à la tablette et à l'ordinateur.
 

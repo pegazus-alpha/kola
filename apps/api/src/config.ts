@@ -15,7 +15,17 @@ const schema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
   /** Dossier des données du serveur (sessions WhatsApp). */
   DATA_DIR: z.string().default('./data'),
-  /** Bibliothèque WhatsApp proposée par défaut. */
+  /** Comptes administrateurs de la plateforme (emails séparés par des virgules) : ils choisissent la bibliothèque WhatsApp de chaque entreprise. */
+  ADMIN_EMAILS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  /** Bibliothèque WhatsApp par défaut des nouvelles entreprises. */
   WA_DEFAULT_DRIVER: z.enum(['baileys', 'wwebjs']).default('baileys'),
   /** Dossier de l'app web compilée, servie par le même serveur en production. */
   WEB_DIST: z.string().optional(),

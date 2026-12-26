@@ -29,7 +29,7 @@ describe('weeklyReport', () => {
       { direction: 'out', author: 'relance', sentAt: new Date('2027-01-07') },
       { direction: 'in', author: 'client', sentAt: new Date('2026-12-30') },
     ],
-    payments: [{ amount: 150_000, status: 'paye', paidAt: new Date('2027-01-08') }],
+    payments: [{ amount: 150_000, paidAt: new Date('2027-01-08') }],
     handoffs: 1,
     dueToday: 3,
   });

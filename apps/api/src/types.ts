@@ -21,3 +21,17 @@ export type { KnowledgeSourceView } from './modules/knowledge/service.js';
 export type { ProviderPreset } from './ai/providers.js';
 export type { WhatsAppStatus } from './whatsapp/manager.js';
 export type { DriverName } from './whatsapp/driver.js';
+
+/** Une entreprise vue depuis la page d'administration. */
+export interface AdminOrganization {
+  id: string;
+  name: string;
+  ownerEmail: string | null;
+  createdAt: string;
+  whatsapp: {
+    state: import('./whatsapp/driver.js').ConnectionState;
+    phone: string | null;
+    driver: import('./whatsapp/driver.js').DriverName;
+    error: string | null;
+  };
+}

@@ -49,7 +49,28 @@ describe('réglages du modèle', () => {
       headers,
       payload: { provider: 'custom', baseUrl: ai.baseUrl, apiKey: 'bonne-cle' },
     });
-    expect(ok.json()).toEqual(['modele-a', 'modele-b']);
+    expect(ok.json()).toEqual({ models: ['modele-a', 'modele-b'], savedKey: false });
+  });
+
+  it('refuse d’enregistrer une clé que le fournisseur rejette, et ne dit pas « Prêt »', async () => {
+    const res = await t.app.inject({
+      method: 'PUT',
+      url: '/api/assistant/settings',
+      headers,
+      payload: { provider: 'custom', baseUrl: ai.baseUrl, model: 'modele-a', apiKey: 'fausse-cle' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect((await t.app.inject({ url: '/api/assistant/settings', headers })).json()).toMatchObject({ configured: false });
+  });
+
+  it('refuse un modèle que la clé n’ouvre pas', async () => {
+    const res = await t.app.inject({
+      method: 'PUT',
+      url: '/api/assistant/settings',
+      headers,
+      payload: { provider: 'custom', baseUrl: ai.baseUrl, model: 'modele-inconnu', apiKey: 'bonne-cle' },
+    });
+    expect(res.json().message).toMatch(/n’est pas disponible/);
   });
 
   it('chiffre la clé et ne la renvoie jamais', async () => {
@@ -71,6 +92,19 @@ describe('réglages du modèle', () => {
       payload: { provider: 'custom', baseUrl: ai.baseUrl, model: 'modele-b' },
     });
     expect(again.json()).toMatchObject({ configured: true, model: 'modele-b' });
+
+    // Vérifier sans recoller la clé vérifie celle enregistrée, et le dit.
+    const saved = await t.app.inject({ method: 'POST', url: '/api/assistant/models', headers, payload: { provider: 'custom', baseUrl: ai.baseUrl } });
+    expect(saved.json()).toMatchObject({ savedKey: true });
+  });
+
+  it('n’envoie jamais la clé enregistrée à un autre fournisseur', async () => {
+    const before = ai.auth.length;
+    const check = await t.app.inject({ method: 'POST', url: '/api/assistant/models', headers, payload: { provider: 'groq' } });
+    expect(check.json().message).toBe('Collez d’abord la clé du fournisseur');
+    const save = await t.app.inject({ method: 'PUT', url: '/api/assistant/settings', headers, payload: { provider: 'groq', model: 'llama' } });
+    expect(save.json().message).toBe('Collez la clé de ce fournisseur');
+    expect(ai.auth.length).toBe(before);
   });
 });
 

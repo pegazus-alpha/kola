@@ -7,7 +7,8 @@
 export const DRIVERS = ['baileys', 'wwebjs'] as const;
 export type DriverName = (typeof DRIVERS)[number];
 
-export type ConnectionState = 'arrete' | 'connexion' | 'qr' | 'connecte' | 'reconnexion' | 'deconnecte';
+/** « erreur » : le serveur n'arrive pas à joindre WhatsApp ; on cesse de réessayer jusqu'à ce qu'on relance. */
+export type ConnectionState = 'arrete' | 'connexion' | 'qr' | 'connecte' | 'reconnexion' | 'deconnecte' | 'erreur';
 
 export interface IncomingMessage {
   phone: string;
@@ -24,6 +25,8 @@ export interface DriverEvents {
   onClosed(loggedOut: boolean): void;
   onMessage(message: IncomingMessage): void;
   onError(error: unknown): void;
+  /** Échec durable : la connexion s'arrête et l'app montre le message. */
+  onFailed(message: string): void;
 }
 
 export interface WhatsAppDriver {

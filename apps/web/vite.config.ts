@@ -38,7 +38,7 @@ export default defineConfig({
             { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
-        workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/pay\//] },
+        workbox: { navigateFallbackDenylist: [/^\/api\//] },
       }),
   ],
   build: {
@@ -54,5 +54,5 @@ export default defineConfig({
       },
     },
   },
-  server: { port: 5173, proxy: { '/api': API, '/pay': API } },
+  server: { port: 5173, proxy: { '/api': API } },
 });

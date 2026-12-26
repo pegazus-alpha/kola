@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { ItemList } from '@/components/item-list';
 import { Field, Input } from '@/components/ui/input';
 import { api, type CatalogEntry, type OrganizationView } from '@/lib/api';
-import { displayName, money } from '@/lib/format';
-import { keys, refreshContactViews, useContacts, usePayments } from '@/lib/queries';
+import { PAYMENT_METHODS } from '@kola/core';
+import { displayName, money, shortDate } from '@/lib/format';
+import { keys, useContacts, usePayments } from '@/lib/queries';
 
 type Props = { open: boolean; onOpenChange: (o: boolean) => void };
 
@@ -26,11 +26,9 @@ export function ProfileDialog({ org, ...props }: Props & { org: OrganizationView
   const fields: [keyof OrganizationView & string, string, string?][] = [
     ['name', 'Entreprise'],
     ['ownerName', 'Votre prénom'],
-    ['ownerPhone', 'Votre WhatsApp', 'tel'],
+    ['ownerPhone', 'Votre WhatsApp personnel (alertes et questions à Kola)', 'tel'],
     ['address', 'Adresse'],
     ['hours', 'Horaires'],
-    ['mtnNumber', 'Numéro MTN MoMo', 'tel'],
-    ['orangeNumber', 'Numéro Orange Money', 'tel'],
   ];
   return (
     <Dialog title="Profil de l’entreprise" {...props}>
@@ -86,21 +84,13 @@ export function CatalogDialog({ org, ...props }: Props & { org: OrganizationView
   );
 }
 
+/** Paiements reçus, notés depuis la fiche des clients. */
 export function PaymentsDialog(props: Props) {
   const { data } = usePayments();
   const contacts = useContacts().data ?? [];
-  const qc = useQueryClient();
-  const confirm = useMutation({
-    mutationFn: api.confirmPayment,
-    onSuccess: (r) => {
-      refreshContactViews(qc, r.contact.id);
-      toast('Paiement confirmé, reçu envoyé');
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
   return (
-    <Dialog title="Paiements" {...props}>
-      {!data?.length && <p className="text-sm text-fg-2">Aucun lien envoyé. Créez-en un depuis la fiche d’un client.</p>}
+    <Dialog title="Paiements reçus" description="Notez un paiement depuis la fiche du client, bouton Paiement." {...props}>
+      {!data?.length && <p className="text-sm text-fg-2">Aucun paiement noté pour l’instant.</p>}
       <ul className="divide-y divide-line">
         {data?.map((p) => {
           const c = contacts.find((x) => x.id === p.contactId);
@@ -109,17 +99,10 @@ export function PaymentsDialog(props: Props) {
               <div className="min-w-0 flex-1">
                 <b className="block truncate font-medium">{c ? displayName(c) : 'Client'}</b>
                 <span className="text-xs text-fg-3">
-                  {p.operator === 'orange' ? 'Orange Money' : 'MTN MoMo'} · {p.ref}
+                  {PAYMENT_METHODS[p.method]} · {shortDate(p.paidAt)}
                 </span>
               </div>
               <span className="font-mono text-sm">{money(p.amount)}</span>
-              {p.status === 'paye' ? (
-                <Badge tone="gold">Reçu</Badge>
-              ) : (
-                <Button size="sm" variant="soft" onClick={() => confirm.mutate(p.id)}>
-                  Confirmer
-                </Button>
-              )}
             </li>
           );
         })}

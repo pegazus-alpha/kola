@@ -52,6 +52,14 @@ describe('questions du propriétaire', () => {
 });
 
 describe('tâches planifiées', () => {
+  it('attend que WhatsApp revienne au lieu de noter la journée comme faite', async () => {
+    t.gateway.isConnected = () => false;
+    const before = t.gateway.sent.length;
+    await t.app.scheduler.tick();
+    expect(t.gateway.sent.length).toBe(before);
+    t.gateway.isConnected = () => true;
+  });
+
   it('envoie le rapport du lundi et les relances du matin, une seule fois', async () => {
     await t.app.scheduler.tick();
     const toOwner = t.gateway.sent.filter((m) => m.phone === '237690112233');

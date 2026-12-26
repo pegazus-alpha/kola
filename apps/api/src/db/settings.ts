@@ -1,4 +1,5 @@
 // Réglages d'une entreprise, sans dépendance à la base : l'aperçu dans le navigateur les lit aussi.
+import { DEFAULT_HANDOFF_RULES, type HandoffRules } from '@kola/core';
 
 export interface OrgSettings {
   autoReply: boolean;
@@ -12,6 +13,10 @@ export interface OrgSettings {
   lastReportAt: string | null;
   /** Dernier jour où Kola a envoyé seul les relances (AAAA-MM-JJ). */
   lastAutoFollowUpDay: string | null;
+  /** Quand Kola passe la main au vendeur sans répondre seul. */
+  handoff: HandoffRules;
+  /** Mode démonstration : on écrit comme un client, rien ne part sur WhatsApp. */
+  demoMode: boolean;
 }
 
 export const DEFAULT_ORG_SETTINGS: OrgSettings = {
@@ -23,9 +28,12 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   weeklyReport: true,
   lastReportAt: null,
   lastAutoFollowUpDay: null,
+  handoff: DEFAULT_HANDOFF_RULES,
+  demoMode: false,
 };
 
 /** Réglages complets d'une entreprise, y compris les clés ajoutées après sa création. */
 export function orgSettings(org: { settings: Partial<OrgSettings> }): OrgSettings {
-  return { ...DEFAULT_ORG_SETTINGS, ...org.settings };
+  const s = { ...DEFAULT_ORG_SETTINGS, ...org.settings };
+  return { ...s, handoff: { topics: { ...DEFAULT_HANDOFF_RULES.topics, ...s.handoff?.topics }, custom: s.handoff?.custom ?? [] } };
 }

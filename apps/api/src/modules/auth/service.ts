@@ -9,6 +9,8 @@ export interface SessionInfo {
   user: { id: string; email: string; name: string };
   organization: { id: string; name: string };
   role: 'owner' | 'member';
+  /** Administrateur de la plateforme Kola (ADMIN_EMAILS). */
+  isAdmin: boolean;
 }
 
 export function createAuthService({ db, clock, config }: AppContext) {
@@ -70,6 +72,7 @@ export function createAuthService({ db, clock, config }: AppContext) {
         user: { id: row.user.id, email: row.user.email, name: row.user.name },
         organization: { id: row.organization.id, name: row.organization.name },
         role: row.role,
+        isAdmin: config.ADMIN_EMAILS.includes(row.user.email.toLowerCase()),
       };
     },
   };

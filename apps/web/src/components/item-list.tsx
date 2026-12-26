@@ -1,5 +1,6 @@
 import { PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -105,7 +106,13 @@ export function ItemList<T>({ items, fields, toValues, fromValues, render, onCha
                   aria-label="Supprimer"
                   className="mr-1.5"
                   disabled={saving}
-                  onClick={() => void onChange(items.filter((_, j) => j !== i))}
+                  onClick={() => {
+                    // Suppression immédiate, annulable quelques secondes : pas de fenêtre de confirmation à chaque fois.
+                    const before = items;
+                    void onChange(items.filter((_, j) => j !== i)).then(() =>
+                      toast('Supprimé', { action: { label: 'Annuler', onClick: () => void onChange(before) }, duration: 6000 }),
+                    );
+                  }}
                 >
                   <Trash />
                 </Button>

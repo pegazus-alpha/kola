@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
-import { catalogItems, organizations, orgSettings } from '../../db/schema.js';
+import { catalogItems, contacts, organizations, orgSettings, type OrgSettings } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
 import { requireSession, sessionOf } from '../../plugins/auth.js';
 
@@ -12,8 +12,6 @@ const profile = z.object({
   ownerPhone: z.string().max(30),
   address: z.string().max(200),
   hours: z.string().max(120),
-  mtnNumber: z.string().max(30),
-  orangeNumber: z.string().max(30),
 });
 const settings = z.object({
   autoReply: z.boolean(),
@@ -22,6 +20,13 @@ const settings = z.object({
   thresholdMultiplier: z.number().min(1).max(10),
   manualThreshold: z.number().int().positive().nullable(),
   weeklyReport: z.boolean(),
+  demoMode: z.boolean(),
+  handoff: z.object({
+    topics: z
+      .object({ paiement: z.boolean(), rendez_vous: z.boolean(), reclamation: z.boolean(), negociation: z.boolean(), humain: z.boolean() })
+      .partial(),
+    custom: z.array(z.string().trim().min(1).max(120)).max(30),
+  }),
 });
 const catalog = z
   .array(z.object({ name: z.string().min(1).max(120), price: z.number().int().nonnegative(), unit: z.string().max(40).default('') }))
@@ -50,12 +55,32 @@ export function organizationRoutes(app: FastifyInstance, { db }: AppContext) {
         .where(eq(organizations.id, orgId(req)));
       if (!current) throw notFound('Entreprise');
       const { settings: s, ...rest } = body;
+      const merged = orgSettings(current);
+      const { handoff, ...flags } = s ?? {};
+      const next: OrgSettings | undefined = s && {
+        ...merged,
+        ...flags,
+        handoff: handoff
+          ? {
+              topics: {
+                ...merged.handoff.topics,
+                ...(Object.fromEntries(Object.entries(handoff.topics).filter(([, v]) => v !== undefined)) as Partial<
+                  OrgSettings['handoff']['topics']
+                >),
+              },
+              custom: handoff.custom,
+            }
+          : merged.handoff,
+      };
       const [org] = await db
         .update(organizations)
-        .set({ ...rest, ...(s && { settings: { ...orgSettings(current), ...s } }) })
+        .set({ ...rest, ...(next && { settings: next }) })
         .where(eq(organizations.id, current.id))
         .returning();
-      return org;
+      // En quittant le mode démonstration, ses conversations d'essai disparaissent.
+      if (s?.demoMode === false && merged.demoMode)
+        await db.delete(contacts).where(and(eq(contacts.organizationId, current.id), eq(contacts.source, 'demo')));
+      return { ...org!, settings: orgSettings(org!) };
     });
 
     r.put('/api/organization/catalog', async (req) => {

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
 import { useAiSettings, useProviders } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { HandoffSection } from './handoff-section';
 import { InstructionsSection } from './instructions-section';
 import { KnowledgeSection } from './knowledge-section';
 import { ModelDialog } from './model-dialog';
@@ -22,10 +23,22 @@ function ModelCard({ onOpen }: { onOpen: () => void }) {
       >
         <Cpu size={22} className="text-fg-2" />
         <span className="min-w-0 flex-1">
-          <b className="block truncate font-medium">{data?.configured ? provider?.label : 'Aucun modèle'}</b>
-          <span className="block truncate text-sm text-fg-3">{data?.configured ? data.model : 'Choisissez un fournisseur et collez sa clé'}</span>
+          <b className="block truncate font-medium">
+            {data?.simulated ? 'IA simulée' : data?.keyRejected ? provider?.label : data?.configured ? provider?.label : 'Aucun modèle'}
+          </b>
+          <span className="block truncate text-sm text-fg-3">
+            {data?.simulated
+              ? 'Aperçu : aucune clé n’est utilisée ici'
+              : data?.keyRejected
+                ? 'Le fournisseur a refusé la clé'
+                : data?.configured
+                  ? data.model
+                  : 'Choisissez un fournisseur et collez sa clé'}
+          </span>
         </span>
-        <Badge tone={data?.configured ? 'gold' : 'muted'}>{data?.configured ? 'Prêt' : 'À régler'}</Badge>
+        <Badge tone={data?.configured ? 'gold' : 'muted'}>
+          {data?.simulated ? 'Aperçu' : data?.keyRejected ? 'Clé refusée' : data?.configured ? 'Prêt' : 'À régler'}
+        </Badge>
         <CaretRight size={16} className="text-fg-3" />
       </button>
     </section>
@@ -37,7 +50,7 @@ export function AssistantPage() {
   const { data: settings } = useAiSettings();
   const [tab, setTab] = useState<'apprendre' | 'tester'>('apprendre');
   const [modelOpen, setModelOpen] = useState(false);
-  const ready = !!settings?.configured;
+  const ready = !!settings?.configured || !!settings?.simulated;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
@@ -63,6 +76,7 @@ export function AssistantPage() {
           <ModelCard onOpen={() => setModelOpen(true)} />
           <KnowledgeSection />
           <InstructionsSection />
+          <HandoffSection />
         </div>
       </aside>
       <main className={cn('min-h-0 min-w-0 flex-1 flex-col bg-bg lg:flex', tab === 'tester' ? 'flex' : 'hidden')}>

@@ -19,16 +19,20 @@ export function ModelDialog({ settings, open, onOpenChange }: { settings: AiSett
   const [model, setModel] = useState(settings.model ?? '');
   const [models, setModels] = useState<string[]>([]);
   const preset = providers.find((p) => p.id === provider);
-  const keepsKey = settings.configured && settings.provider === provider && !apiKey;
+  const keepsKey = !!settings.keyHint && settings.provider === provider && (provider !== 'custom' || settings.baseUrl === baseUrl) && !apiKey;
 
   const check = useMutation({
     mutationFn: () => api.models({ provider, baseUrl, apiKey: apiKey || undefined }),
-    onSuccess: (list) => {
+    onSuccess: ({ models: list, savedKey }) => {
       setModels(list);
       if (!list.includes(model)) setModel(list.includes(preset?.suggestedModel ?? '') ? preset!.suggestedModel : (list[0] ?? ''));
-      toast(`Clé valide : ${list.length} modèles disponibles`);
+      const count = `${list.length} ${list.length > 1 ? 'modèles disponibles' : 'modèle disponible'}`;
+      toast(savedKey ? `Clé enregistrée vérifiée : ${count}` : `Clé acceptée par ${preset?.label ?? 'le fournisseur'} : ${count}`);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      setModels([]);
+      toast.error(e.message);
+    },
   });
   const save = useMutation({
     mutationFn: () => api.saveAiSettings({ provider, baseUrl, model, apiKey: apiKey || undefined }),
@@ -78,7 +82,16 @@ export function ModelDialog({ settings, open, onOpenChange }: { settings: AiSett
           </Field>
         )}
 
-        <Field label="Clé d’API" hint={keepsKey ? `Clé enregistrée : ${settings.keyHint}. Laissez vide pour la garder.` : undefined}>
+        <Field
+          label="Clé d’API"
+          hint={
+            keepsKey
+              ? settings.keyRejected
+                ? `La clé enregistrée (${settings.keyHint}) a été refusée par le fournisseur. Collez-en une nouvelle.`
+                : `Clé enregistrée : ${settings.keyHint}. Laissez vide pour la garder.`
+              : 'Kola la vérifie auprès du fournisseur avant de l’enregistrer.'
+          }
+        >
           <Input
             type="password"
             value={apiKey}
@@ -115,7 +128,7 @@ export function ModelDialog({ settings, open, onOpenChange }: { settings: AiSett
         </div>
 
         <Button size="lg" className="w-full" disabled={save.isPending || !model || (!apiKey && !keepsKey)}>
-          Enregistrer
+          {save.isPending ? 'Vérification…' : 'Vérifier et enregistrer'}
         </Button>
       </form>
     </Dialog>

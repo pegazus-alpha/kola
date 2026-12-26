@@ -28,7 +28,16 @@ export function ConversationList({ selectedId }: { selectedId?: string }) {
   const due = useToday().data?.length ?? 0;
   const wa = useWhatsapp().data;
   const [connecting, setConnecting] = useState(false);
-  const offline = !!wa && wa.state !== 'connecte' && wa.state !== 'reconnexion';
+  // Tout état autre que « connecté » se voit : un numéro qui se reconnecte sans fin ne doit pas passer pour relié.
+  const offline = !!wa && wa.state !== 'connecte';
+  const waLabel =
+    wa?.state === 'erreur'
+      ? 'WhatsApp injoignable'
+      : wa?.state === 'reconnexion'
+        ? 'WhatsApp se reconnecte'
+        : wa?.state === 'deconnecte'
+          ? 'WhatsApp délié : reconnectez'
+          : 'Connecter WhatsApp';
 
   return (
     <>
@@ -42,7 +51,7 @@ export function ConversationList({ selectedId }: { selectedId?: string }) {
           className="mx-4 mb-3 flex h-12 items-center gap-3 rounded-control border border-line px-3.5 text-left transition-colors hover:bg-fg/[.03]"
         >
           <WhatsappLogo size={20} className="text-fg-2" />
-          <span className="flex-1 text-[15px] font-medium">Connecter WhatsApp</span>
+          <span className="flex-1 text-[15px] font-medium">{waLabel}</span>
           <CaretRight size={16} className="text-fg-3" />
         </button>
       )}
@@ -92,6 +101,7 @@ export function ConversationList({ selectedId }: { selectedId?: string }) {
               </span>
               <span className="mt-0.5 flex items-center gap-2">
                 <Preview c={c} />
+                {c.source === 'demo' && <Badge tone="muted">Démo</Badge>}
                 {isWaiting(c) && <Badge tone="gold">À reprendre</Badge>}
               </span>
             </span>

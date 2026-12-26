@@ -87,6 +87,28 @@ export function createKnowledgeService({ db, clock }: AppContext) {
       );
     },
 
+    /** Ce que Kola a lu dans une source : le début du texte appris, pour vérifier qu'il est correct. */
+    async preview(orgId: string, id: string) {
+      const [src] = await db
+        .select()
+        .from(knowledgeSources)
+        .where(and(eq(knowledgeSources.organizationId, orgId), eq(knowledgeSources.id, id)));
+      if (!src) throw notFound('Source');
+      const chunks = await db
+        .select({ content: knowledgeChunks.content })
+        .from(knowledgeChunks)
+        .where(eq(knowledgeChunks.sourceId, id))
+        .orderBy(asc(knowledgeChunks.position))
+        .limit(3);
+      return {
+        ...view(src),
+        excerpt: chunks
+          .map((c) => c.content)
+          .join('\n\n')
+          .slice(0, 2500),
+      };
+    },
+
     async remove(orgId: string, id: string) {
       const deleted = await db
         .delete(knowledgeSources)

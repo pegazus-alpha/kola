@@ -11,6 +11,7 @@ import { assistantRoutes } from './modules/assistant/routes.js';
 import { createAssistantService } from './modules/assistant/service.js';
 import { createAgent } from './modules/agent/service.js';
 import { ownerRoutes } from './modules/owner/routes.js';
+import { demoRoutes } from './modules/demo-routes.js';
 import { createOwnerService } from './modules/owner/service.js';
 import { createScheduler, type Scheduler } from './modules/scheduler.js';
 import { authRoutes } from './modules/auth/routes.js';
@@ -19,8 +20,8 @@ import { contactsRoutes } from './modules/contacts/routes.js';
 import { createContactsService } from './modules/contacts/service.js';
 import { createKnowledgeService } from './modules/knowledge/service.js';
 import { organizationRoutes } from './modules/organization/routes.js';
-import { payPageRoutes } from './modules/pay-page.js';
 import { whatsappRoutes } from './modules/whatsapp-routes.js';
+import { adminRoutes } from './modules/admin-routes.js';
 import { sessionHook } from './plugins/auth.js';
 import type { WhatsAppManager } from './whatsapp/manager.js';
 
@@ -43,7 +44,8 @@ export async function buildApp(ctx: AppContext, options: { whatsapp?: WhatsAppMa
   const log = (m: string, e?: unknown) => app.log.error({ err: e }, m);
   const agent = createAgent(ctx, contacts, assistant, owner, log);
   app.decorate('scheduler', createScheduler(ctx, contacts, owner, log));
-  options.whatsapp?.onMessage(agent.handleIncoming);
+  options.whatsapp?.onMessage(async (orgId, message) => void (await agent.handleIncoming(orgId, message)));
+  demoRoutes(app, agent, contacts);
   app.decorateRequest('session', null);
   app.addHook('onRequest', sessionHook(auth));
 
@@ -64,8 +66,10 @@ export async function buildApp(ctx: AppContext, options: { whatsapp?: WhatsAppMa
   organizationRoutes(app, ctx);
   assistantRoutes(app, assistant, knowledge);
   ownerRoutes(app, owner);
-  if (options.whatsapp) whatsappRoutes(app, options.whatsapp, ctx.config.WA_DEFAULT_DRIVER);
-  payPageRoutes(app, ctx);
+  if (options.whatsapp) {
+    whatsappRoutes(app, options.whatsapp);
+    adminRoutes(app, ctx, options.whatsapp);
+  }
 
   // En production, le même serveur sert l'app web compilée.
   if (ctx.config.WEB_DIST) {

@@ -9,12 +9,17 @@ import type { KnowledgeService } from '../knowledge/service.js';
 import { buildSystemPrompt, parseReply, type ProfileHints } from './prompt.js';
 
 export interface AiSettingsView {
+  /** Vrai seulement si une clé a été vérifiée auprès du fournisseur et n'a pas été refusée depuis. */
   configured: boolean;
+  /** Le fournisseur a refusé la clé enregistrée lors d'un appel récent. */
+  keyRejected: boolean;
   provider: string | null;
   baseUrl: string | null;
   model: string | null;
   /** Clé masquée, jamais la clé elle-même. */
   keyHint: string | null;
+  /** Aperçu sans serveur seulement : l'IA y est simulée. */
+  simulated?: boolean;
 }
 
 export interface AiSettingsInput {
@@ -59,14 +64,34 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
     return { baseUrl: row.baseUrl, model: row.model, apiKey: decrypt(row.apiKeyEncrypted, key) };
   }
 
+  /** Clé enregistrée, seulement si elle appartient au même fournisseur : on n'envoie jamais une clé à un autre. */
+  async function savedKeyFor(orgId: string, provider: string, baseUrl: string): Promise<string | null> {
+    const row = await settingsRow(orgId);
+    if (!row?.apiKeyEncrypted || row.provider !== provider || row.baseUrl !== baseUrl) return null;
+    return decrypt(row.apiKeyEncrypted, key);
+  }
+
+  /** Appel au modèle : si le fournisseur refuse la clé, l'app cesse d'afficher « Prêt ». */
+  async function call(orgId: string, messages: ChatMessage[], maxTokens?: number) {
+    const ep = await endpoint(orgId);
+    try {
+      return { raw: await chatCompletion({ ...ep, messages, ...(maxTokens && { maxTokens }) }), model: ep.model };
+    } catch (e) {
+      if (e instanceof AppError && e.code === 'ai_key_refused')
+        await db.update(aiSettings).set({ keyRejectedAt: clock() }).where(eq(aiSettings.organizationId, orgId));
+      throw e;
+    }
+  }
+
   return {
     providers: () => PROVIDERS,
 
     async settings(orgId: string): Promise<AiSettingsView> {
       const row = await settingsRow(orgId);
-      if (!row) return { configured: false, provider: null, baseUrl: null, model: null, keyHint: null };
+      if (!row) return { configured: false, keyRejected: false, provider: null, baseUrl: null, model: null, keyHint: null };
       return {
-        configured: !!row.apiKeyEncrypted,
+        configured: !!row.apiKeyEncrypted && !row.keyRejectedAt,
+        keyRejected: !!row.keyRejectedAt,
         provider: row.provider,
         baseUrl: row.baseUrl,
         model: row.model,
@@ -74,11 +99,15 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
       };
     },
 
+    /** Enregistre seulement une clé que le fournisseur accepte, avec un modèle qu'elle ouvre. */
     async saveSettings(orgId: string, input: AiSettingsInput): Promise<AiSettingsView> {
       const baseUrl = resolveBaseUrl(input.provider, input.baseUrl);
-      const current = await settingsRow(orgId);
-      const apiKeyEncrypted = input.apiKey?.trim() ? encrypt(input.apiKey.trim(), key) : (current?.apiKeyEncrypted ?? null);
-      const values = { provider: input.provider, baseUrl, model: input.model.trim(), apiKeyEncrypted, updatedAt: clock() };
+      const apiKey = input.apiKey?.trim() || (await savedKeyFor(orgId, input.provider, baseUrl));
+      if (!apiKey) throw badRequest('Collez la clé de ce fournisseur');
+      const model = input.model.trim();
+      const available = await listModels({ baseUrl, apiKey });
+      if (available.length && !available.includes(model)) throw badRequest(`Le modèle « ${model} » n’est pas disponible avec cette clé`);
+      const values = { provider: input.provider, baseUrl, model, apiKeyEncrypted: encrypt(apiKey, key), keyRejectedAt: null, updatedAt: clock() };
       await db
         .insert(aiSettings)
         .values({ organizationId: orgId, ...values })
@@ -93,15 +122,19 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
 
     /** Appel direct au modèle de l'entreprise, avec ses propres consignes (assistant du propriétaire). */
     async complete(orgId: string, messages: ChatMessage[]): Promise<string> {
-      return chatCompletion({ ...(await endpoint(orgId)), messages, maxTokens: 500 });
+      return (await call(orgId, messages, 500)).raw;
     },
 
     /** Liste des modèles accessibles : vérifie au passage que la clé fonctionne. */
-    async models(orgId: string, input: { provider: string; baseUrl?: string; apiKey?: string }): Promise<string[]> {
+    /** Vérifie une clé en listant les modèles qu'elle ouvre. Sans clé collée, vérifie celle déjà enregistrée pour ce fournisseur. */
+    async models(orgId: string, input: { provider: string; baseUrl?: string; apiKey?: string }): Promise<{ models: string[]; savedKey: boolean }> {
       const baseUrl = resolveBaseUrl(input.provider, input.baseUrl);
-      const apiKey = input.apiKey?.trim() || (await endpoint(orgId).catch(() => null))?.apiKey;
+      const typed = input.apiKey?.trim();
+      const apiKey = typed || (await savedKeyFor(orgId, input.provider, baseUrl));
       if (!apiKey) throw badRequest('Collez d’abord la clé du fournisseur');
-      return listModels({ baseUrl, apiKey });
+      const models = await listModels({ baseUrl, apiKey });
+      if (!typed) await db.update(aiSettings).set({ keyRejectedAt: null }).where(eq(aiSettings.organizationId, orgId));
+      return { models, savedKey: !typed };
     },
 
     async updateProfile(orgId: string, input: { assistantName?: string; assistantInstructions?: string }) {
@@ -117,17 +150,16 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
     async reply(orgId: string, history: ChatMessage[]): Promise<AssistantReply> {
       const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId));
       if (!org) throw notFound('Entreprise');
-      const ep = await endpoint(orgId);
       const lastQuestion = [...history].reverse().find((m) => m.role === 'user')?.content ?? '';
       const [catalog, passages] = await Promise.all([
         db.select().from(catalogItems).where(eq(catalogItems.organizationId, orgId)).orderBy(asc(catalogItems.position)),
         knowledge.passagesFor(orgId, lastQuestion),
       ]);
       const system = buildSystemPrompt(org, catalog, passages, clock());
-      const raw = await chatCompletion({ ...ep, messages: [{ role: 'system', content: system }, ...history.slice(-12)] });
+      const { raw, model } = await call(orgId, [{ role: 'system', content: system }, ...history.slice(-12)]);
       const { text, handoff, profile } = parseReply(raw);
       const sources = passages.length && !handoff ? await knowledge.sourcesFor(orgId, `${lastQuestion} ${text}`) : [];
-      return { text, handoff, profile, sources, model: ep.model };
+      return { text, handoff, profile, sources, model };
     },
   };
 }

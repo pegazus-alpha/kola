@@ -34,6 +34,9 @@ export class BaileysDriver implements WhatsAppDriver {
   private stopping = false;
   /** Identifiant WhatsApp réel de chaque numéro (les comptes récents écrivent en « @lid »). */
   private jids = new Map<string, string>();
+  /** Fermetures d'affilée sans QR ni connexion : au-delà, WhatsApp est injoignable depuis le serveur. */
+  private failures = 0;
+  static readonly MAX_FAILURES = 5;
 
   constructor(private readonly o: DriverOptions) {}
 
@@ -59,19 +62,39 @@ export class BaileysDriver implements WhatsAppDriver {
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('connection.update', (u) => {
       if (u.qr) {
+        this.failures = 0;
         this.o.events.onState('qr');
         this.o.events.onQr(u.qr);
       }
       if (u.connection === 'open') {
+        this.failures = 0;
         this.o.events.onState('connecte');
         this.o.events.onReady(sock.user?.id ? phoneFromJid(sock.user.id) : null);
       }
       if (u.connection === 'close') {
         const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
         const loggedOut = code === DisconnectReason.loggedOut;
-        this.o.events.onState(loggedOut ? 'deconnecte' : this.stopping ? 'arrete' : 'reconnexion');
-        this.o.events.onClosed(loggedOut);
-        if (!loggedOut && !this.stopping) setTimeout(() => this.start().catch(this.o.events.onError), 3000);
+        this.sock = null;
+        if (loggedOut) {
+          // Appareil retiré depuis le téléphone : la session ne sert plus, le prochain scan repart de zéro.
+          void rm(this.o.sessionDir, { recursive: true, force: true }).finally(() => {
+            this.o.events.onState('deconnecte');
+            this.o.events.onClosed(true);
+          });
+          return;
+        }
+        if (this.stopping) {
+          this.o.events.onState('arrete');
+          this.o.events.onClosed(false);
+          return;
+        }
+        if (++this.failures >= BaileysDriver.MAX_FAILURES) {
+          this.o.events.onFailed('Le serveur n’arrive pas à joindre WhatsApp. Vérifiez sa connexion à internet, puis réessayez.');
+          return;
+        }
+        this.o.events.onState('reconnexion');
+        this.o.events.onClosed(false);
+        setTimeout(() => this.start().catch(this.o.events.onError), 3000 * this.failures);
       }
     });
     sock.ev.on('messages.upsert', ({ messages, type }) => {

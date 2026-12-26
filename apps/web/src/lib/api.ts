@@ -13,8 +13,9 @@ import type {
   SessionInfo,
   WhatsAppStatus,
   DriverName,
+  AdminOrganization,
 } from '@kola/api/types';
-import type { OwnerAnswer, WeeklyReport } from '@kola/core';
+import type { OwnerAnswer, PaymentMethod, WeeklyReport } from '@kola/core';
 
 export type {
   AiSettingsInput,
@@ -31,6 +32,7 @@ export type {
   SessionInfo,
   WhatsAppStatus,
   DriverName,
+  AdminOrganization,
   OwnerAnswer,
   WeeklyReport,
 };
@@ -116,9 +118,9 @@ export const api = {
   markLost: (id: string) => post<ContactView>(`/api/contacts/${id}/lost`),
   takeOver: (id: string) => post<ContactView>(`/api/contacts/${id}/takeover`),
   release: (id: string) => post<ContactView>(`/api/contacts/${id}/release`),
-  requestPayment: (id: string, body: { amount: number; operator: 'mtn' | 'orange' }) => post<SendResult>(`/api/contacts/${id}/payment-request`, body),
+  expectPayment: (id: string, body: { amount: number; dueDate: string }) => post<ContactView>(`/api/contacts/${id}/payment-expected`, body),
+  markPaid: (id: string, body: { amount: number; method: PaymentMethod }) => post<ContactView>(`/api/contacts/${id}/paid`, body),
   payments: () => get<PaymentView[]>('/api/payments'),
-  confirmPayment: (id: string) => post<SendResult>(`/api/payments/${id}/confirm`),
 
   organization: () => get<OrganizationView>('/api/organization'),
   updateOrganization: (body: Partial<Omit<OrganizationView, 'settings' | 'catalog' | 'id' | 'createdAt'>> & { settings?: Partial<OrgSettings> }) =>
@@ -128,11 +130,12 @@ export const api = {
   providers: () => get<{ providers: ProviderPreset[]; acceptedFiles: string }>('/api/assistant/providers'),
   aiSettings: () => get<AiSettingsView>('/api/assistant/settings'),
   saveAiSettings: (body: AiSettingsInput) => request<AiSettingsView>('PUT', '/api/assistant/settings', body),
-  models: (body: Omit<AiSettingsInput, 'model'>) => post<string[]>('/api/assistant/models', body),
+  models: (body: Omit<AiSettingsInput, 'model'>) => post<{ models: string[]; savedKey: boolean }>('/api/assistant/models', body),
   updateAssistantProfile: (body: { assistantName?: string; assistantInstructions?: string }) =>
     request<{ assistantName: string; assistantInstructions: string }>('PATCH', '/api/assistant/profile', body),
   chat: (messages: ChatTurn[]) => post<AssistantReply>('/api/assistant/chat', { messages }),
   knowledge: () => get<KnowledgeSourceView[]>('/api/knowledge'),
+  knowledgeSource: (id: string) => get<KnowledgeSourceView & { excerpt: string }>(`/api/knowledge/${id}`),
   addKnowledgeText: (body: { title: string; text: string }) => post<KnowledgeSourceView>('/api/knowledge/text', body),
   addKnowledgeFile: (file: File) => {
     const form = new FormData();
@@ -144,7 +147,11 @@ export const api = {
   demoClientMessage: (body: { phone: string; name: string; body: string }) => post<ContactView>('/api/demo/client-message', body),
   askOwner: (question: string) => post<OwnerAnswer>('/api/owner/ask', { question }),
 
-  whatsapp: () => get<WhatsAppStatus & { defaultDriver: DriverName }>('/api/whatsapp'),
-  connectWhatsapp: (driver: DriverName) => post<WhatsAppStatus>('/api/whatsapp/connect', { driver }),
+  whatsapp: () => get<WhatsAppStatus>('/api/whatsapp'),
+  connectWhatsapp: () => post<WhatsAppStatus>('/api/whatsapp/connect'),
+  demoScan: () => post<WhatsAppStatus>('/api/demo/scan'),
+  adminOrganizations: () => get<AdminOrganization[]>('/api/admin/organizations'),
+  setOrganizationDriver: (id: string, driver: DriverName) =>
+    request<WhatsAppStatus>('PUT', `/api/admin/organizations/${id}/whatsapp-driver`, { driver }),
   disconnectWhatsapp: () => post<WhatsAppStatus>('/api/whatsapp/disconnect'),
 };

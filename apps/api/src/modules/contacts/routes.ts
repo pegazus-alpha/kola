@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { PAYMENT_METHODS, type PaymentMethod } from '@kola/core';
 import { z } from 'zod';
 import { STAGES, type Stage } from '@kola/core';
 import { requireSession, sessionOf } from '../../plugins/auth.js';
@@ -44,14 +45,22 @@ export function contactsRoutes(app: FastifyInstance, contacts: ContactsService) 
     r.post('/api/contacts/:id/lost', async (req) => contacts.markLost(org(req), idParam.parse(req.params).id));
     r.post('/api/contacts/:id/takeover', async (req) => contacts.takeOver(org(req), idParam.parse(req.params).id));
     r.post('/api/contacts/:id/release', async (req) => contacts.release(org(req), idParam.parse(req.params).id));
-    r.post('/api/contacts/:id/payment-request', async (req) =>
-      contacts.requestPayment(
+    r.post('/api/contacts/:id/payment-expected', async (req) =>
+      contacts.expectPayment(
         org(req),
         idParam.parse(req.params).id,
-        z.object({ amount: z.number().int().positive(), operator: z.enum(['mtn', 'orange']) }).parse(req.body),
+        z.object({ amount: z.number().int().positive(), dueDate: z.string().date() }).parse(req.body),
+      ),
+    );
+    r.post('/api/contacts/:id/paid', async (req) =>
+      contacts.markPaid(
+        org(req),
+        idParam.parse(req.params).id,
+        z
+          .object({ amount: z.number().int().positive(), method: z.enum(Object.keys(PAYMENT_METHODS) as [PaymentMethod, ...PaymentMethod[]]) })
+          .parse(req.body),
       ),
     );
     r.get('/api/payments', async (req) => contacts.payments(org(req)));
-    r.post('/api/payments/:id/confirm', async (req) => contacts.confirmPayment(org(req), idParam.parse(req.params).id));
   });
 }

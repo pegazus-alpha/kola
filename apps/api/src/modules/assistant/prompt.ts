@@ -1,5 +1,6 @@
 // Consigne envoyée au modèle : qui il est, ce que l'entreprise vend, ce qu'il a appris, et comment se comporter.
-import { formatFCFA } from '@kola/core';
+import { formatFCFA, HANDOFF_TOPICS, type HandoffRules, type HandoffTopicId } from '@kola/core';
+import { orgSettings } from '../../db/settings.js';
 import type { CatalogItem, Organization } from '../../db/schema.js';
 import type { KnowledgePassage } from '../knowledge/service.js';
 
@@ -23,18 +24,14 @@ export function buildSystemPrompt(org: Organization, catalog: CatalogItem[], pas
     'Règles :',
     '- Réponds en français, poliment, en 1 à 4 phrases courtes, comme un bon vendeur sur WhatsApp. Pas de listes longues, pas de mise en forme.',
     '- Appuie-toi uniquement sur les informations ci-dessous. N’invente jamais un prix, un délai, un stock ou une promesse.',
-    `- Si l'information manque, si le client négocie le prix, se plaint, ou demande à parler à quelqu'un, réponds poliment que tu transmets à ${org.ownerName || 'un responsable'}, et commence ta réponse par ${HANDOFF_TAG}.`,
+    `- Si l'information manque, ou si le client parle de : ${handoffSubjects(orgSettings(org).handoff)}, ne réponds pas sur le fond : dis poliment que tu transmets à ${org.ownerName || 'un responsable'}, et commence ta réponse par ${HANDOFF_TAG}.`,
+    '- Tu ne donnes jamais de numéro de paiement et tu ne fixes jamais de rendez-vous toi-même : c’est le vendeur qui s’en occupe.',
     '- Si le client accepte une offre sans que l’objet soit clair, demande ce qu’il souhaite exactement.',
     `- Si le client vient de te donner son nom, son entreprise ou son besoin, ajoute en toute dernière ligne : ${PROFILE_TAG} {"nom": "...", "entreprise": "...", "besoin": "..."} (seulement les champs connus). Cette ligne n'est pas montrée au client.`,
   ];
   if (org.assistantInstructions.trim()) lines.push('', 'Consignes de l’entreprise (à respecter en priorité) :', org.assistantInstructions.trim());
 
-  const profile = [
-    org.address && `Adresse : ${org.address}`,
-    org.hours && `Horaires : ${org.hours}`,
-    org.mtnNumber && `Paiement MTN MoMo : ${org.mtnNumber}`,
-    org.orangeNumber && `Paiement Orange Money : ${org.orangeNumber}`,
-  ].filter(Boolean);
+  const profile = [org.address && `Adresse : ${org.address}`, org.hours && `Horaires : ${org.hours}`].filter(Boolean);
   if (profile.length) lines.push('', 'L’entreprise :', ...profile);
   if (catalog.length) {
     lines.push('', 'Catalogue et prix :', ...catalog.map((i) => `- ${i.name} : ${formatFCFA(i.price)}${i.unit ? ` ${i.unit}` : ''}`));
@@ -44,6 +41,14 @@ export function buildSystemPrompt(org: Organization, catalog: CatalogItem[], pas
     for (const p of passages) lines.push(`--- ${p.source}`, p.content);
   }
   return lines.join('\n');
+}
+
+/** Sujets qui reviennent au vendeur, en clair pour le modèle. */
+export function handoffSubjects(rules: HandoffRules): string {
+  const known = (Object.keys(HANDOFF_TOPICS) as HandoffTopicId[])
+    .filter((id) => rules.topics[id] !== false)
+    .map((id) => HANDOFF_TOPICS[id].label.toLowerCase());
+  return [...known, ...rules.custom.map((c) => c.trim()).filter(Boolean)].join(', ') || 'rien de particulier';
 }
 
 /** Sépare du texte à envoyer au client le marqueur de passage de main et la ligne de fiche. */

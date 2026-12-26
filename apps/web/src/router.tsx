@@ -34,6 +34,7 @@ export const router = createRouter([
       { path: 'demander', element: page(() => import('./features/ask/ask-page'), 'AskPage') },
       { path: 'assistant', element: page(() => import('./features/assistant/assistant-page'), 'AssistantPage') },
       { path: 'clients/:id?', element: page(() => import('./features/contacts/clients-page'), 'ClientsPage') },
+      { path: 'admin', element: page(() => import('./features/admin/admin-page'), 'AdminPage') },
       { path: 'reglages', element: page(() => import('./features/settings/settings-page'), 'SettingsPage') },
       { path: '*', element: <Navigate to="/conversations" replace /> },
     ],

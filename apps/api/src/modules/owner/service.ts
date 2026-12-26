@@ -1,5 +1,5 @@
 // Assistant du propriétaire : il répond, dans l'app ou sur WhatsApp, aux questions sur ses clients.
-import { and, eq, gte, isNotNull } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import {
   formatDay,
   formatFCFA,
@@ -34,9 +34,9 @@ export function createOwnerService({ db, clock }: AppContext, contactsService: C
         .from(messages)
         .where(and(eq(messages.organizationId, orgId), gte(messages.sentAt, from))),
       db
-        .select({ amount: payments.amount, status: payments.status, paidAt: payments.paidAt })
+        .select({ amount: payments.amount, paidAt: payments.paidAt })
         .from(payments)
-        .where(and(eq(payments.organizationId, orgId), isNotNull(payments.paidAt))),
+        .where(and(eq(payments.organizationId, orgId), gte(payments.paidAt, from))),
       contactsService.conversations(orgId),
       contactsService.today(orgId),
     ]);

@@ -36,7 +36,7 @@ export const useOrganization = () => useQuery({ queryKey: keys.organization, que
 export const usePayments = () => useQuery({ queryKey: keys.payments, queryFn: api.payments });
 
 /** Mutation sur un client avec rafraîchissement et message de confirmation. */
-export function useContactAction<A>(fn: (id: string, arg: A) => Promise<unknown>, success?: string | ((arg: A) => string)) {
+export function useContactAction<A, R = unknown>(fn: (id: string, arg: A) => Promise<R>, success?: string | ((arg: A) => string)) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, arg }: { id: string; arg: A }) => fn(id, arg),

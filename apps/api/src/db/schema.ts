@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { Author, Handoff, PaymentDue, Stage } from '@kola/core';
+import type { Author, Handoff, PaymentDue, PaymentMethod, Stage } from '@kola/core';
 import { DEFAULT_ORG_SETTINGS, type OrgSettings } from './settings.js';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -117,7 +117,8 @@ export const contacts = pgTable(
     name: text('name').notNull().default(''),
     company: text('company').notNull().default(''),
     notes: text('notes').notNull().default(''),
-    source: text('source', { enum: ['whatsapp', 'manuel'] })
+    /** « demo » : conversation du mode démonstration, jamais envoyée sur WhatsApp. */
+    source: text('source', { enum: ['whatsapp', 'manuel', 'demo'] })
       .notNull()
       .default('manuel'),
     stage: text('stage').$type<Stage>().notNull().default('nouveau'),
@@ -164,6 +165,7 @@ export const messages = pgTable(
   (t) => [index('messages_contact_idx').on(t.contactId, t.sentAt, t.seq)],
 );
 
+/** Paiements reçus, notés par le vendeur : au Cameroun, ils passent par OM, MoMo, virement, espèces ou chèque. */
 export const payments = pgTable(
   'payments',
   {
@@ -174,16 +176,12 @@ export const payments = pgTable(
     contactId: uuid('contact_id')
       .notNull()
       .references(() => contacts.id, { onDelete: 'cascade' }),
-    ref: text('ref').notNull(),
     amount: bigint('amount', { mode: 'number' }).notNull(),
-    operator: text('operator', { enum: ['mtn', 'orange'] }).notNull(),
-    status: text('status', { enum: ['en_attente', 'paye'] })
-      .notNull()
-      .default('en_attente'),
+    method: text('method').$type<PaymentMethod>().notNull(),
+    paidAt: ts('paid_at').notNull(),
     createdAt: createdAt(),
-    paidAt: ts('paid_at'),
   },
-  (t) => [uniqueIndex('payments_ref_key').on(t.ref), index('payments_org_idx').on(t.organizationId)],
+  (t) => [index('payments_org_idx').on(t.organizationId)],
 );
 
 export type Organization = typeof organizations.$inferSelect;
@@ -202,6 +200,8 @@ export const aiSettings = pgTable('ai_settings', {
   baseUrl: text('base_url').notNull(),
   model: text('model').notNull(),
   apiKeyEncrypted: text('api_key_encrypted'),
+  /** Le fournisseur a refusé la clé lors d'un appel après l'enregistrement : « Prêt » ne s'affiche plus. */
+  keyRejectedAt: ts('key_rejected_at'),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 

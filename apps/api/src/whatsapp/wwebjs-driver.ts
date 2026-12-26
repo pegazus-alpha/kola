@@ -53,12 +53,17 @@ export class WwebjsDriver implements WhatsAppDriver {
       e.onReady(client.info?.wid?.user ?? null);
     });
     client.on('auth_failure', () => {
-      e.onState('deconnecte');
-      e.onClosed(true);
+      void rm(this.o.sessionDir, { recursive: true, force: true }).finally(() => {
+        e.onState('deconnecte');
+        e.onClosed(true);
+      });
     });
     client.on('disconnected', (reason) => {
-      e.onState('deconnecte');
-      e.onClosed(reason === 'LOGOUT');
+      const loggedOut = reason === 'LOGOUT';
+      void (loggedOut ? rm(this.o.sessionDir, { recursive: true, force: true }) : Promise.resolve()).finally(() => {
+        e.onState('deconnecte');
+        e.onClosed(loggedOut);
+      });
     });
     client.on('message', (msg) => {
       void (async () => {
@@ -76,7 +81,11 @@ export class WwebjsDriver implements WhatsAppDriver {
         e.onMessage({ phone, name, text: msg.body, at: new Date((msg.timestamp ?? Date.now() / 1000) * 1000) });
       })().catch(e.onError);
     });
-    await client.initialize();
+    await client.initialize().catch((err: unknown) => {
+      e.onFailed(
+        `whatsapp-web.js n’a pas pu démarrer : ${err instanceof Error ? err.message.slice(0, 160) : 'erreur inconnue'}. Chromium est-il installé sur le serveur ?`,
+      );
+    });
   }
 
   async send(phone: string, text: string): Promise<void> {

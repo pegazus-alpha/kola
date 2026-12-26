@@ -23,6 +23,15 @@ export class FakeDriver implements WhatsAppDriver {
     this.o.events.onState('connecte');
     this.o.events.onReady(phone);
   }
+  /** Le téléphone retire l'appareil (WhatsApp > Appareils connectés > Déconnexion). */
+  unlinkedFromPhone() {
+    this.o.events.onState('deconnecte');
+    this.o.events.onClosed(true);
+  }
+  /** Le serveur n'arrive pas à joindre WhatsApp. */
+  unreachable() {
+    this.o.events.onFailed('Le serveur n’arrive pas à joindre WhatsApp.');
+  }
   receive(message: Partial<IncomingMessage> & { text: string }) {
     this.o.events.onMessage({ phone: '237677112233', name: 'Kamga', at: new Date(), ...message });
   }

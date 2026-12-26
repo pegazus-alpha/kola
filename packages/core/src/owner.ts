@@ -33,7 +33,7 @@ export interface ReportInput {
   to: Date;
   contacts: { createdAt: Date; quoteSentAt: Date | null; quoteAmount: number | null }[];
   messages: { direction: 'in' | 'out'; author: string; sentAt: Date }[];
-  payments: { amount: number; status: string; paidAt: Date | null }[];
+  payments: { amount: number; paidAt: Date | null }[];
   handoffs: number;
   dueToday: number;
 }
@@ -57,7 +57,7 @@ export interface WeeklyReport {
 export function weeklyReport(i: ReportInput): WeeklyReport {
   const inRange = (d: Date | null) => !!d && d >= i.from && d <= i.to;
   const quotes = i.contacts.filter((c) => inRange(c.quoteSentAt));
-  const paid = i.payments.filter((p) => p.status === 'paye' && inRange(p.paidAt));
+  const paid = i.payments.filter((p) => inRange(p.paidAt));
   const msgs = i.messages.filter((m) => inRange(m.sentAt));
   return {
     from: i.from.toISOString(),

@@ -8,6 +8,9 @@ import {
   applyOutbound,
   bigQuoteThreshold,
   classifyMessage,
+  detectHandoffTopic,
+  HANDOFF_TOPICS,
+  holdingMessage,
   formatFCFA,
   formatPhone,
   isoDay,
@@ -19,11 +22,13 @@ import {
   type Author,
   type ContactPatch,
   type OwnerAnswer,
+  type PaymentMethod,
 } from '@kola/core';
 import { PROVIDERS } from '../ai/providers.js';
 import { DEMO_ASSISTANT, DEMO_CATALOG, DEMO_KNOWLEDGE, DEMO_ORGANIZATION, DEMO_SCRIPTS } from '../db/demo-data.js';
 import type { Contact, Message, Organization, Payment } from '../db/schema.js';
-import { DEFAULT_ORG_SETTINGS } from '../db/settings.js';
+import { DEFAULT_ORG_SETTINGS, orgSettings } from '../db/settings.js';
+import { ACCEPTED_FILES, extractText } from '../modules/knowledge/extract.js';
 import { parseReply } from '../modules/assistant/prompt.js';
 import { contactView, messageView, toState, type ContactView } from '../modules/contacts/view.js';
 
@@ -56,8 +61,7 @@ interface State {
     sizeBytes: number | null;
     createdAt: Date;
   }[];
-  ai: { provider: string; baseUrl: string; model: string; key: string };
-  whatsapp: { state: 'arrete' | 'qr' | 'connecte'; driver: 'baileys' | 'wwebjs' | null; since: number };
+  whatsapp: { state: 'arrete' | 'qr' | 'connecte'; driver: 'baileys' | 'wwebjs' };
 }
 
 function newContact(phone: string, now: Date, values: Partial<Contact> = {}): Contact {
@@ -125,12 +129,22 @@ function simulatedReply(s: State, question: string): string {
   }
   if (/(horaire|ouvert|heure|ferme)/.test(q))
     return `Nous sommes ouverts ${org.hours || 'du lundi au samedi'}. ${org.address ? `Adresse : ${org.address}.` : ''}`.trim();
-  if (/(payer|paiement|momo|orange money)/.test(q))
-    return 'Vous pouvez payer par MTN MoMo ou Orange Money. Je vous envoie le lien dès que la commande est confirmée.';
+  if (/(payer|paiement|momo|orange money)/.test(q)) return 'Pour le paiement, Paul vous répond directement.';
   if (/(prix|combien|tarif|cout)/.test(q))
     return `Voici nos prix : ${s.catalog.map((i) => `${i.name} ${formatFCFA(i.price)}`).join(', ')}. Lequel vous intéresse ?`;
   if (/^(bonjour|bonsoir|salut|allo|hello)/.test(q))
     return `Bonjour, ici ${org.assistantName || 'l’assistant'} de ${org.name}. Que puis-je faire pour vous ?`;
+  // Sinon, la phrase des documents appris qui partage le plus de mots avec la question.
+  const words = new Set(q.split(/[^a-z0-9]+/).filter((w) => w.length > 3));
+  let best = { score: 0, sentence: '' };
+  for (const k of s.knowledge)
+    for (const sentence of k.text.split(/(?<=[.!?])\s+|\n+/)) {
+      const score = normalize(sentence)
+        .split(/[^a-z0-9]+/)
+        .filter((w) => words.has(w)).length;
+      if (score > best.score) best = { score, sentence: sentence.trim() };
+    }
+  if (best.score >= 2) return best.sentence;
   return 'Merci pour votre message. Pouvez-vous me préciser le produit et la quantité qu’il vous faut ?';
 }
 
@@ -140,7 +154,7 @@ export function createDemoBackend(today = new Date()) {
       id: ORG_ID,
       ...DEMO_ORGANIZATION,
       ownerPhone: '690 11 22 33',
-      settings: { ...DEFAULT_ORG_SETTINGS },
+      settings: { ...DEFAULT_ORG_SETTINGS, demoMode: true },
       ...DEMO_ASSISTANT,
       createdAt: addDays(today, -60),
     },
@@ -157,8 +171,7 @@ export function createDemoBackend(today = new Date()) {
       sizeBytes: null,
       createdAt: today,
     })),
-    ai: { provider: 'gemini', baseUrl: PROVIDERS.find((p) => p.id === 'gemini')?.baseUrl ?? '', model: 'gemini-2.5-flash', key: 'cle-apercu-0000' },
-    whatsapp: { state: 'arrete', driver: null, since: 0 },
+    whatsapp: { state: 'arrete', driver: 'baileys' },
   };
   let clock = today;
   const now = () => clock;
@@ -254,11 +267,21 @@ export function createDemoBackend(today = new Date()) {
   /** Message d'un client sur le WhatsApp simulé : la fiche se met à jour, puis l'assistant répond. */
   function clientWrites(phone: string, body: string, name?: string) {
     const c = receive(phone, body, name);
-    if (c.handoff || !s.org.settings.autoReply) return view(c);
+    const settings = orgSettings(s.org);
+    if (c.handoff || !settings.autoReply) return view(c);
+    const handOver = (reason: string, text: string) => {
+      send(c, text, 'agent');
+      apply(c, { handoff: { reason, at: now().toISOString(), by: 'agent', answered: false } });
+    };
+    const topic = detectHandoffTopic(body, settings.handoff);
+    if (topic) {
+      handOver(HANDOFF_TOPICS[topic].label, holdingMessage(topic, s.org.ownerName));
+      return view(c);
+    }
     const { text, handoff, profile } = parseReply(simulatedReply(s, body));
     if (profile?.entreprise && !c.company) c.company = profile.entreprise;
-    if (text) send(c, text, 'agent');
-    if (handoff) apply(c, { handoff: { reason: 'Le client a besoin de vous', at: now().toISOString(), by: 'agent', answered: false } });
+    if (handoff) handOver('Question à traiter par vous', text);
+    else if (text) send(c, text, 'agent');
     return view(c);
   }
 
@@ -356,27 +379,24 @@ export function createDemoBackend(today = new Date()) {
       chars: k.text.length,
       createdAt: k.createdAt.toISOString(),
     }));
-  const aiView = () => ({
-    configured: true,
-    provider: s.ai.provider,
-    baseUrl: s.ai.baseUrl,
-    model: s.ai.model,
-    keyHint: `${s.ai.key.slice(0, 3)}••••${s.ai.key.slice(-3)}`,
-  });
-  const waView = () => {
-    if (s.whatsapp.state === 'qr' && Date.now() - s.whatsapp.since > 8000) s.whatsapp.state = 'connecte';
-    return {
-      state: s.whatsapp.state,
-      driver: s.whatsapp.driver,
-      phone: s.whatsapp.state === 'connecte' ? '237690112233' : null,
-      qr: s.whatsapp.state === 'qr' ? QR : null,
-      defaultDriver: 'baileys' as const,
-    };
+  // Dans l'aperçu, aucune clé n'est enregistrée ni vérifiée : l'IA est simulée, et l'écran le dit.
+  const aiView = () => ({ configured: false, keyRejected: false, provider: null, baseUrl: null, model: null, keyHint: null, simulated: true });
+  const noKeysHere = () => {
+    throw new DemoError(400, 'Dans l’aperçu, aucune clé n’est vérifiée. Sur votre serveur, Kola interroge vraiment le fournisseur avec votre clé.');
   };
+  const waView = () => ({
+    state: s.whatsapp.state,
+    driver: s.whatsapp.driver,
+    phone: s.whatsapp.state === 'connecte' ? '237690112233' : null,
+    qr: s.whatsapp.state === 'qr' ? QR : null,
+    error: null,
+    simulated: true,
+  });
   const session = {
     user: { id: 'demo-user', email: 'demo@kola.app', name: 'Paul' },
     organization: { id: ORG_ID, name: s.org.name },
     role: 'owner' as const,
+    isAdmin: true,
   };
 
   type Body = Record<string, unknown>;
@@ -467,75 +487,61 @@ export function createDemoBackend(today = new Date()) {
     ['POST', /^\/api\/contacts\/([^/]+)\/release$/, ([, id]) => (apply(find(id!), { handoff: null }), view(find(id!)))],
     [
       'POST',
-      /^\/api\/contacts\/([^/]+)\/payment-request$/,
+      /^\/api\/contacts\/([^/]+)\/payment-expected$/,
       ([, id], b) => {
         const c = find(id!);
-        const amount = Number(b.amount);
-        const operator = b.operator === 'orange' ? 'orange' : 'mtn';
-        const ref = `KOLA-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-        const p: Payment = {
+        apply(c, {
+          paymentDue: { amount: Number(b.amount), dueDate: isoDay(String(b.dueDate)), status: 'en_attente' },
+          ...(c.stage !== 'client' && { stage: 'gagne' }),
+        });
+        return view(c);
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/contacts\/([^/]+)\/paid$/,
+      ([, id], b) => {
+        const c = find(id!);
+        s.payments.unshift({
           id: uid(),
           organizationId: ORG_ID,
           contactId: c.id,
-          ref,
-          amount,
-          operator,
-          status: 'en_attente',
+          amount: Number(b.amount),
+          method: b.method as PaymentMethod,
+          paidAt: now(),
           createdAt: now(),
-          paidAt: null,
-        };
-        s.payments.unshift(p);
-        apply(c, {
-          paymentDue: { amount, dueDate: isoDay(now()), status: 'en_attente', paymentId: p.id },
-          ...(c.stage !== 'client' && { stage: 'gagne' }),
         });
-        const op = operator === 'orange' ? 'Orange Money' : 'MTN MoMo';
-        return send(c, `Voici le lien pour régler ${formatFCFA(amount)} par ${op} : kola.app/pay/${ref}\nRéférence : ${ref}`);
+        apply(c, { paymentDue: null, stage: 'client', quoteAmount: null, quoteSentAt: null, promiseDate: null, lastIntent: null });
+        return view(c);
       },
     ],
     ['GET', /^\/api\/payments$/, () => json(s.payments)],
-    [
-      'POST',
-      /^\/api\/payments\/([^/]+)\/confirm$/,
-      ([, id]) => {
-        const p = s.payments.find((x) => x.id === id);
-        if (!p) throw new DemoError(404, 'Paiement introuvable');
-        p.status = 'paye';
-        p.paidAt = now();
-        const c = find(p.contactId);
-        apply(c, { paymentDue: null, stage: 'client', quoteAmount: null, quoteSentAt: null, promiseDate: null, lastIntent: null });
-        return send(c, `Paiement de ${formatFCFA(p.amount)} bien reçu (réf. ${p.ref}). Merci pour votre confiance.`, 'agent');
-      },
-    ],
     ['GET', /^\/api\/organization$/, () => orgView()],
     [
       'PATCH',
       /^\/api\/organization$/,
       (_, b) => {
-        const { settings, ...rest } = b as { settings?: object };
+        const { settings, ...rest } = b as { settings?: Partial<typeof s.org.settings> };
         Object.assign(s.org, rest);
-        if (settings) s.org.settings = { ...s.org.settings, ...settings };
+        if (settings) {
+          const cur = orgSettings(s.org);
+          s.org.settings = {
+            ...cur,
+            ...settings,
+            handoff: settings.handoff
+              ? { topics: { ...cur.handoff.topics, ...settings.handoff.topics }, custom: settings.handoff.custom }
+              : cur.handoff,
+          };
+          if (settings.demoMode === false) s.contacts = s.contacts.filter((c) => c.source !== 'demo');
+        }
         return orgView();
       },
     ],
     ['PUT', /^\/api\/organization\/catalog$/, (_, b) => (s.catalog = json(b as unknown as State['catalog']))],
-    ['GET', /^\/api\/assistant\/providers$/, () => ({ providers: PROVIDERS, acceptedFiles: '.pdf,.docx,.txt,.md,.csv' })],
+    ['GET', /^\/api\/assistant\/providers$/, () => ({ providers: PROVIDERS, acceptedFiles: ACCEPTED_FILES })],
     ['GET', /^\/api\/assistant\/settings$/, () => aiView()],
-    [
-      'PUT',
-      /^\/api\/assistant\/settings$/,
-      (_, b) => {
-        const preset = PROVIDERS.find((p) => p.id === b.provider);
-        s.ai = {
-          provider: String(b.provider),
-          baseUrl: String(b.baseUrl ?? preset?.baseUrl ?? ''),
-          model: String(b.model),
-          key: String(b.apiKey || s.ai.key),
-        };
-        return aiView();
-      },
-    ],
-    ['POST', /^\/api\/assistant\/models$/, () => ['gemini-2.5-flash', 'gemini-2.5-pro', 'llama-3.3-70b-versatile', 'mistral-small-latest']],
+    ['PUT', /^\/api\/assistant\/settings$/, noKeysHere],
+    ['POST', /^\/api\/assistant\/models$/, noKeysHere],
     [
       'PATCH',
       /^\/api\/assistant\/profile$/,
@@ -551,12 +557,23 @@ export function createDemoBackend(today = new Date()) {
       (_, b) => {
         const turns = b.messages as { role: string; content: string }[];
         const q = [...turns].reverse().find((t) => t.role === 'user')?.content ?? '';
+        const topic = detectHandoffTopic(q, orgSettings(s.org).handoff);
+        if (topic) return { text: holdingMessage(topic, s.org.ownerName), handoff: true, profile: null, sources: [], model: 'IA simulée' };
         const { text, handoff, profile } = parseReply(simulatedReply(s, q));
         const sources = handoff ? [] : s.knowledge.filter((k) => /livr/i.test(q) && /livr/i.test(k.title)).map((k) => k.title);
-        return { text, handoff, profile, sources, model: s.ai.model };
+        return { text, handoff, profile, sources, model: 'IA simulée' };
       },
     ],
     ['GET', /^\/api\/knowledge$/, () => knowledgeView()],
+    [
+      'GET',
+      /^\/api\/knowledge\/([^/]+)$/,
+      ([, id]) => {
+        const k = s.knowledge.find((x) => x.id === id);
+        if (!k) throw new DemoError(404, 'Source introuvable');
+        return { ...knowledgeView().find((x) => x.id === id), excerpt: k.text.slice(0, 2500) };
+      },
+    ],
     [
       'POST',
       /^\/api\/knowledge\/text$/,
@@ -577,15 +594,32 @@ export function createDemoBackend(today = new Date()) {
     ['DELETE', /^\/api\/knowledge\/([^/]+)$/, ([, id]) => void (s.knowledge = s.knowledge.filter((k) => k.id !== id))],
     ['POST', /^\/api\/owner\/ask$/, (_, b) => ownerAsk(String(b.question ?? ''))],
     ['GET', /^\/api\/whatsapp$/, () => waView()],
+    ['POST', /^\/api\/whatsapp\/connect$/, () => ((s.whatsapp.state = 'qr'), waView())],
+    ['POST', /^\/api\/demo\/scan$/, () => ((s.whatsapp.state = s.whatsapp.state === 'qr' ? 'connecte' : s.whatsapp.state), waView())],
+    ['POST', /^\/api\/whatsapp\/disconnect$/, () => ((s.whatsapp.state = 'arrete'), waView())],
     [
-      'POST',
-      /^\/api\/whatsapp\/connect$/,
+      'GET',
+      /^\/api\/admin\/organizations$/,
+      () => [
+        {
+          id: ORG_ID,
+          name: s.org.name,
+          ownerEmail: session.user.email,
+          createdAt: s.org.createdAt.toISOString(),
+          whatsapp: { state: s.whatsapp.state, phone: waView().phone, driver: s.whatsapp.driver, error: null },
+        },
+      ],
+    ],
+    [
+      'PUT',
+      /^\/api\/admin\/organizations\/([^/]+)\/whatsapp-driver$/,
       (_, b) => {
-        s.whatsapp = { state: 'qr', driver: b.driver === 'wwebjs' ? 'wwebjs' : 'baileys', since: Date.now() };
+        const driver = b.driver === 'wwebjs' ? 'wwebjs' : 'baileys';
+        if (driver !== s.whatsapp.driver && s.whatsapp.state !== 'arrete') s.whatsapp.state = 'qr';
+        s.whatsapp.driver = driver;
         return waView();
       },
     ],
-    ['POST', /^\/api\/whatsapp\/disconnect$/, () => ((s.whatsapp = { state: 'arrete', driver: null, since: 0 }), waView())],
     [
       'POST',
       /^\/api\/demo\/client-message$/,
@@ -601,12 +635,18 @@ export function createDemoBackend(today = new Date()) {
       if (body instanceof FormData) {
         const file = body.get('file');
         if (method === 'POST' && path === '/api/knowledge/files' && file instanceof File) {
-          const text = await file.text().catch(() => '');
+          // Même lecture que sur le serveur : un PDF scanné ou abîmé est refusé avec un message clair.
+          let text: string;
+          try {
+            text = await extractText(new Uint8Array(await file.arrayBuffer()), file.type, file.name);
+          } catch (e) {
+            throw new DemoError(400, e instanceof Error ? e.message : 'Fichier illisible');
+          }
           s.knowledge.unshift({
             id: uid(),
             kind: 'fichier',
             title: file.name.replace(/\.[^.]+$/, ''),
-            text: text || file.name,
+            text,
             filename: file.name,
             sizeBytes: file.size,
             createdAt: now(),

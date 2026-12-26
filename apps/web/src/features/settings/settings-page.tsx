@@ -2,7 +2,8 @@ import {
   Bell,
   CaretRight,
   ChartBar,
-  ChartLineUp,
+  Presentation,
+  ShieldCheck,
   CircleHalf,
   Moon,
   Package,
@@ -21,8 +22,9 @@ import { toast } from 'sonner';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { api, type OrgSettings } from '@/lib/api';
+import { useSession } from '@/features/auth/require-session';
 import { WhatsappDialog } from '@/features/whatsapp/whatsapp-dialog';
-import { formatPhone, money } from '@/lib/format';
+import { formatPhone } from '@/lib/format';
 import { keys, useOrganization, usePayments, useWhatsapp } from '@/lib/queries';
 import { useTheme, type Theme } from '@/lib/theme';
 import { CatalogDialog, PaymentsDialog, ProfileDialog } from './settings-dialogs';
@@ -75,15 +77,19 @@ function Toggle({
 export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { data: org } = useOrganization();
-  const pending = usePayments().data?.filter((p) => p.status === 'en_attente').length ?? 0;
+  const received = usePayments().data?.length ?? 0;
   const [dialog, setDialog] = useState<'profile' | 'catalog' | 'payments' | 'whatsapp' | null>(null);
   const wa = useWhatsapp().data;
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const session = useSession().data;
 
   const settings = useMutation({
     mutationFn: (s: Partial<OrgSettings>) => api.updateOrganization({ settings: s }),
-    onSuccess: (o) => qc.setQueryData(keys.organization, (old: typeof org) => old && { ...old, ...o }),
+    onSuccess: (o) => {
+      qc.setQueryData(keys.organization, (old: typeof org) => old && { ...old, ...o });
+      void qc.invalidateQueries({ queryKey: keys.contacts });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const logout = useMutation({
@@ -127,7 +133,7 @@ export function SettingsPage() {
             <Card title="Entreprise">
               <Row icon={Storefront} label="Profil" value={org.name} onClick={() => setDialog('profile')} />
               <Row icon={Package} label="Catalogue" value={`${org.catalog.length} articles`} onClick={() => setDialog('catalog')} />
-              <Row icon={Wallet} label="Paiements" value={pending ? `${pending} en attente` : undefined} onClick={() => setDialog('payments')} />
+              <Row icon={Wallet} label="Paiements reçus" value={received ? String(received) : undefined} onClick={() => setDialog('payments')} />
             </Card>
 
             <Card title="Agent Kola">
@@ -141,7 +147,7 @@ export function SettingsPage() {
               <Toggle
                 icon={Bell}
                 label="Relances automatiques"
-                help="Chaque matin à 9 h, sauf les gros devis"
+                help="Chaque matin à 9 h, sauf les grosses commandes"
                 checked={org.settings.autoFollowUp}
                 onChange={(v) => settings.mutate({ autoFollowUp: v })}
               />
@@ -152,11 +158,22 @@ export function SettingsPage() {
                 checked={org.settings.weeklyReport}
                 onChange={(v) => settings.mutate({ weeklyReport: v })}
               />
-              <div className="flex min-h-14 items-center gap-3 px-4">
-                <ChartLineUp size={20} className="text-fg-2" />
-                <span className="flex-1">Seuil gros devis</span>
-                <span className="text-sm text-fg-3">{org.settings.manualThreshold ? money(org.settings.manualThreshold) : 'Calculé par Kola'}</span>
-              </div>
+            </Card>
+
+            {session?.isAdmin && (
+              <Card title="Administration">
+                <Row icon={ShieldCheck} label="Entreprises et bibliothèque WhatsApp" onClick={() => navigate('/admin')} />
+              </Card>
+            )}
+
+            <Card title="Démonstration">
+              <Toggle
+                icon={Presentation}
+                label="Mode démonstration"
+                help="Écrivez comme un client et voyez Kola répondre. Rien ne part sur WhatsApp. Les essais sont effacés à la sortie."
+                checked={org.settings.demoMode}
+                onChange={(v) => settings.mutate({ demoMode: v }, { onSuccess: () => void qc.invalidateQueries({ queryKey: keys.conversations }) })}
+              />
             </Card>
           </>
         )}
