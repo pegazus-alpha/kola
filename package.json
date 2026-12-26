@@ -1,25 +1,31 @@
 {
   "name": "kola",
-  "version": "0.1.0",
-  "description": "Kola — copilote commercial greffé sur WhatsApp pour les PME (MVP).",
-  "type": "module",
+  "version": "0.2.0",
   "private": true,
+  "type": "module",
+  "description": "Kola — assistant commercial sur WhatsApp, entraîné avec les données de chaque PME.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
-    "start": "node src/server/server.js",
-    "test": "node --test tests/*.test.js",
-    "build:css": "tailwindcss -c tailwind.config.cjs -i src/web/input.css -o src/web/kola.css --minify",
-    "build:demo": "npm run build:css && node scripts/build-demo.mjs"
-  },
-  "optionalDependencies": {
-    "@whiskeysockets/baileys": "^6.7.0",
-    "qrcode": "^1.5.4",
-    "whatsapp-web.js": "^1.26.0"
+    "dev": "pnpm --parallel --filter @kola/api --filter @kola/web dev",
+    "build": "pnpm --filter @kola/web build",
+    "start": "WEB_DIST=apps/web/dist pnpm --filter @kola/api start",
+    "db:migrate": "pnpm --filter @kola/api db:migrate",
+    "db:seed": "pnpm --filter @kola/api db:seed",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write ."
   },
   "devDependencies": {
-    "@phosphor-icons/web": "^2.1.1",
-    "tailwindcss": "^3.4.17"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
   }
 }

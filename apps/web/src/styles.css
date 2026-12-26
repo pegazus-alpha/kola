@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette Flag Technology : jaune et or, neutres légèrement chauds, anthracite en mode sombre. */
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --color-flag-yellow: #fceb32;
+  --color-flag-gold: #feca02;
+  --color-flag-deep: #8a6a00;
+  --color-flag-ink: #0e0e0c;
+
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-side: var(--side);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-bubble-agent: var(--bubble-agent);
+  --color-bubble-agent-line: var(--bubble-agent-line);
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+  --shadow-pop: 0 12px 32px -12px rgb(0 0 0 / 0.25);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  --bg: #fbfbfa;
+  --panel: #ffffff;
+  --side: #f7f7f5;
+  --raised: #f1f0ed;
+  --line: #e9e7e2;
+  --fg: #141412;
+  --fg-2: #5f5c55;
+  --fg-3: #858178;
+  --accent: #8a6a00;
+  --accent-soft: rgb(254 202 2 / 0.16);
+  --bubble-agent: #fff6cc;
+  --bubble-agent-line: #f1e29a;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0c0c0b;
+  --panel: #141413;
+  --side: #0f0f0e;
+  --raised: #1f1f1d;
+  --line: #2a2926;
+  --fg: #edebe6;
+  --fg-2: #b5b1a8;
+  --fg-3: #8f8b83;
+  --accent: #feca02;
+  --accent-soft: rgb(254 202 2 / 0.1);
+  --bubble-agent: #29240f;
+  --bubble-agent-line: #3d3416;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-fg antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-flag-gold;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

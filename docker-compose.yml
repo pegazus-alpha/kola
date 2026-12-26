@@ -1,0 +1,14 @@
+# Base PostgreSQL pour le développement : docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kola
+      POSTGRES_PASSWORD: kola
+      POSTGRES_DB: kola
+    ports:
+      - '5432:5432'
+    volumes:
+      - kola-db:/var/lib/postgresql/data
+volumes:
+  kola-db:

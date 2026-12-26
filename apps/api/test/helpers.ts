@@ -1,0 +1,43 @@
+import type { FastifyInstance } from 'fastify';
+import { sql } from 'drizzle-orm';
+import { buildApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { createDatabase } from '../src/db/client.js';
+import { runMigrations } from '../src/db/migrate.js';
+import { memoryGateway } from '../src/whatsapp/gateway.js';
+
+export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://kola:kola@localhost:5432/kola_test';
+
+/** Application complète sur une base de test vidée, avec une horloge réglable. */
+export async function setup() {
+  const config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, APP_URL: 'https://kola.test' });
+  const { db, pool } = createDatabase(TEST_DB);
+  await runMigrations(db);
+  await db.execute(sql`truncate organizations, users restart identity cascade`);
+  const clock = { now: new Date(2027, 0, 6, 9, 0) };
+  const gateway = memoryGateway();
+  const app = await buildApp({ db, config, clock: () => clock.now, gateway });
+  return {
+    app,
+    db,
+    pool,
+    clock,
+    gateway,
+    close: async () => {
+      await app.close();
+      await pool.end();
+    },
+  };
+}
+
+/** Crée un compte et rend le cookie de session à renvoyer. */
+export async function signup(app: FastifyInstance, email = 'paul@ndolo.cm') {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/auth/signup',
+    payload: { email, password: 'motdepasse-solide', name: 'Paul', organizationName: 'Ndolo Matériaux' },
+  });
+  const cookie = res.cookies.find((c) => c.name === 'kola_session');
+  if (!cookie) throw new Error(`Inscription impossible : ${res.body}`);
+  return { cookie: `kola_session=${cookie.value}`, body: res.json() };
+}

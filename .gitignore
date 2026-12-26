@@ -1,7 +1,12 @@
 node_modules/
-data/*.json
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+# Sessions WhatsApp (jamais dans le dépôt)
+/data/
 .wwebjs_auth/
 .wwebjs_cache/
-auth/
-.env
-dist/

@@ -1,0 +1,14 @@
+{
+  "name": "@kola/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Logique métier de Kola, sans dépendance : dates et montants en français, intentions, moteur de relances.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

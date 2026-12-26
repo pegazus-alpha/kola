@@ -1,0 +1,18 @@
+// Types des réponses de l'API, partagés avec l'app web (import de type uniquement).
+import type { Organization, Payment } from './db/schema.js';
+
+export type { ContactView, MessageView, WakeView } from './modules/contacts/view.js';
+export type { SessionInfo } from './modules/auth/service.js';
+
+/** Forme JSON d'un objet : les dates deviennent des chaînes ISO. */
+export type Jsonify<T> = T extends Date ? string : T extends (infer U)[] ? Jsonify<U>[] : T extends object ? { [K in keyof T]: Jsonify<T[K]> } : T;
+
+export interface CatalogEntry {
+  name: string;
+  price: number;
+  unit: string;
+}
+
+export type OrganizationView = Jsonify<Organization> & { catalog: CatalogEntry[] };
+export type PaymentView = Jsonify<Payment>;
+export type { OrgSettings } from './db/schema.js';
