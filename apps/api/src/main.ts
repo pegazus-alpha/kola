@@ -14,9 +14,11 @@ const app = await buildApp({ db, config, clock: systemClock, gateway: whatsapp }
 await app.listen({ port: config.PORT, host: config.HOST });
 console.log(`Kola écoute sur le port ${config.PORT}`);
 await whatsapp.restore();
+const timer = setInterval(() => void app.scheduler.tick(), 5 * 60_000);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
+    clearInterval(timer);
     await whatsapp.shutdown();
     await app.close();
     await pool.end();

@@ -17,7 +17,7 @@
 - [x] Discussion de test, passage de main signalé, sources affichées ; 16 tests d'API avec un modèle simulé
 - [ ] Essai avec une vraie clé (Maxime)
 
-## Phase 3 — WhatsApp (en cours de validation)
+## Phase 3 — WhatsApp
 
 - [x] Connexion de chaque entreprise par QR, Baileys ou whatsapp-web.js au choix ; session gardée sur le serveur et rouverte au démarrage
 - [x] Réponses automatiques avec l'assistant entraîné, sur l'historique de la conversation
@@ -28,4 +28,10 @@
 
 ## Phase 4 — assistant du propriétaire
 
-Questions dans l'app ou sur WhatsApp, réponses avec boutons (conversation, fiche, aperçu de relance), rapport hebdomadaire, relances automatiques.
+- [x] Écran Demander : « qui relancer aujourd'hui ? », « qui attend une réponse ? », paiements, devis, rapport ; chaque client cité a ses boutons Conversation, Fiche et Relance
+- [x] Les mêmes questions sur WhatsApp, depuis le numéro du propriétaire, avec un lien par client
+- [x] Questions libres confiées au modèle d'IA de l'entreprise, à partir des fiches
+- [x] Rapport de la semaine envoyé le lundi sur WhatsApp
+- [x] Relances automatiques chaque matin à 9 h (sauf gros devis et clients suivis par un humain), puis un récapitulatif au propriétaire
+- [x] Catalogue et consignes saisis un élément à la fois
+- [x] 28 tests d'API, 54 tests du moteur

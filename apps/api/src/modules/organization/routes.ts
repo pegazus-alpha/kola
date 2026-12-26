@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
-import { catalogItems, organizations } from '../../db/schema.js';
+import { catalogItems, organizations, orgSettings } from '../../db/schema.js';
 import { notFound } from '../../lib/errors.js';
 import { requireSession, sessionOf } from '../../plugins/auth.js';
 
@@ -21,6 +21,7 @@ const settings = z.object({
   briefingHour: z.number().int().min(0).max(23),
   thresholdMultiplier: z.number().min(1).max(10),
   manualThreshold: z.number().int().positive().nullable(),
+  weeklyReport: z.boolean(),
 });
 const catalog = z
   .array(z.object({ name: z.string().min(1).max(120), price: z.number().int().nonnegative(), unit: z.string().max(40).default('') }))
@@ -38,7 +39,7 @@ export function organizationRoutes(app: FastifyInstance, { db }: AppContext) {
         .where(eq(organizations.id, orgId(req)));
       if (!org) throw notFound('Entreprise');
       const items = await db.select().from(catalogItems).where(eq(catalogItems.organizationId, org.id)).orderBy(asc(catalogItems.position));
-      return { ...org, catalog: items.map(({ name, price, unit }) => ({ name, price, unit })) };
+      return { ...org, settings: orgSettings(org), catalog: items.map(({ name, price, unit }) => ({ name, price, unit })) };
     });
 
     r.patch('/api/organization', async (req) => {
@@ -51,7 +52,7 @@ export function organizationRoutes(app: FastifyInstance, { db }: AppContext) {
       const { settings: s, ...rest } = body;
       const [org] = await db
         .update(organizations)
-        .set({ ...rest, ...(s && { settings: { ...current.settings, ...s } }) })
+        .set({ ...rest, ...(s && { settings: { ...orgSettings(current), ...s } }) })
         .where(eq(organizations.id, current.id))
         .returning();
       return org;

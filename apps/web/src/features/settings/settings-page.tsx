@@ -1,6 +1,7 @@
 import {
   Bell,
   CaretRight,
+  ChartBar,
   ChartLineUp,
   CircleHalf,
   Moon,
@@ -140,9 +141,16 @@ export function SettingsPage() {
               <Toggle
                 icon={Bell}
                 label="Relances automatiques"
-                help="Kola envoie les relances du jour sans attendre"
+                help="Chaque matin à 9 h, sauf les gros devis"
                 checked={org.settings.autoFollowUp}
                 onChange={(v) => settings.mutate({ autoFollowUp: v })}
+              />
+              <Toggle
+                icon={ChartBar}
+                label="Rapport de la semaine"
+                help={`Le lundi à ${org.settings.briefingHour} h, sur votre WhatsApp`}
+                checked={org.settings.weeklyReport}
+                onChange={(v) => settings.mutate({ weeklyReport: v })}
               />
               <div className="flex min-h-14 items-center gap-3 px-4">
                 <ChartLineUp size={20} className="text-fg-2" />

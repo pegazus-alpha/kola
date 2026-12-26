@@ -88,6 +88,17 @@ describe('réponses automatiques', () => {
     expect(sent.length).toBe(before);
   });
 
+  it('répond au propriétaire qui écrit depuis son numéro', async () => {
+    await driver().receive({ phone: '237690112233', name: 'Paul', text: 'Qui attend une réponse ?' });
+    await wait(300);
+    const answer = driver().sent.at(-1)!;
+    expect(answer.phone).toBe('237690112233');
+    expect(answer.text).toMatch(/^1 client attend votre réponse/);
+    expect(answer.text).toContain('https://kola.test/conversations/');
+    const list = (await t.app.inject({ url: '/api/contacts', headers })).json();
+    expect(list).toHaveLength(1); // le propriétaire n'est pas devenu un client
+  });
+
   it('envoie les messages du vendeur par WhatsApp', async () => {
     const [c] = (await t.app.inject({ url: '/api/conversations', headers })).json();
     const res = (

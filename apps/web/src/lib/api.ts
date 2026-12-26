@@ -14,6 +14,7 @@ import type {
   WhatsAppStatus,
   DriverName,
 } from '@kola/api/types';
+import type { OwnerAnswer, WeeklyReport } from '@kola/core';
 
 export type {
   AiSettingsInput,
@@ -30,6 +31,8 @@ export type {
   SessionInfo,
   WhatsAppStatus,
   DriverName,
+  OwnerAnswer,
+  WeeklyReport,
 };
 
 export interface ChatTurn {
@@ -123,6 +126,8 @@ export const api = {
     return request<KnowledgeSourceView>('POST', '/api/knowledge/files', form);
   },
   removeKnowledge: (id: string) => request<void>('DELETE', `/api/knowledge/${id}`),
+
+  askOwner: (question: string) => post<OwnerAnswer>('/api/owner/ask', { question }),
 
   whatsapp: () => get<WhatsAppStatus & { defaultDriver: DriverName }>('/api/whatsapp'),
   connectWhatsapp: (driver: DriverName) => post<WhatsAppStatus>('/api/whatsapp/connect', { driver }),

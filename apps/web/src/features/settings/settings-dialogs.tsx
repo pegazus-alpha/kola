@@ -3,7 +3,8 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Field, Input, Textarea } from '@/components/ui/input';
+import { ItemList } from '@/components/item-list';
+import { Field, Input } from '@/components/ui/input';
 import { api, type CatalogEntry, type OrganizationView } from '@/lib/api';
 import { displayName, money } from '@/lib/format';
 import { keys, refreshContactViews, useContacts, usePayments } from '@/lib/queries';
@@ -53,40 +54,34 @@ export function ProfileDialog({ org, ...props }: Props & { org: OrganizationView
   );
 }
 
-const toText = (items: CatalogEntry[]) => items.map((i) => [i.name, i.price, i.unit].filter((x) => x !== '').join(' ; ')).join('\n');
-function fromText(text: string): CatalogEntry[] {
-  return text
-    .split('\n')
-    .map((line) => line.split(';').map((s) => s.trim()))
-    .filter(([name, price]) => name && Number(String(price).replace(/\D/g, '')))
-    .map(([name, price, unit]) => ({ name: name!, price: Number(String(price).replace(/\D/g, '')), unit: unit ?? '' }));
-}
-
 export function CatalogDialog({ org, ...props }: Props & { org: OrganizationView }) {
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: api.saveCatalog,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.organization });
-      toast('Catalogue enregistré');
-      props.onOpenChange(false);
-    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.organization }),
     onError: (e: Error) => toast.error(e.message),
   });
   return (
-    <Dialog title="Catalogue" description="Un article par ligne : nom ; prix ; unité" {...props}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(fromText(String(new FormData(e.currentTarget).get('catalog'))));
+    <Dialog title="Catalogue" description="L’assistant donne ces prix aux clients." {...props}>
+      <ItemList<CatalogEntry>
+        items={org.catalog}
+        fields={[
+          { name: 'name', label: 'Produit', placeholder: 'Ciment CPJ 42,5', required: true },
+          { name: 'price', label: 'Prix (F)', placeholder: '5 200', inputMode: 'numeric', required: true, width: 'half' },
+          { name: 'unit', label: 'Unité', placeholder: 'sac de 50 kg', width: 'half' },
+        ]}
+        toValues={(i) => ({ name: i.name, price: String(i.price), unit: i.unit })}
+        fromValues={(v) => {
+          const price = Number((v.price ?? '').replace(/\D/g, ''));
+          if (!price) return 'Indiquez le prix en francs';
+          return { name: v.name ?? '', price, unit: v.unit ?? '' };
         }}
-      >
-        <Textarea name="catalog" rows={9} className="font-mono text-sm" defaultValue={toText(org.catalog)} aria-label="Articles" />
-        <Button size="lg" className="w-full" disabled={save.isPending}>
-          Enregistrer
-        </Button>
-      </form>
+        render={(i) => ({ title: i.name, meta: `${money(i.price)}${i.unit ? ` · ${i.unit}` : ''}` })}
+        onChange={(items) => save.mutateAsync(items)}
+        saving={save.isPending}
+        addLabel="Ajouter un produit"
+        empty="Aucun produit pour l’instant"
+      />
     </Dialog>
   );
 }

@@ -10,6 +10,9 @@ import { AppError } from './lib/errors.js';
 import { assistantRoutes } from './modules/assistant/routes.js';
 import { createAssistantService } from './modules/assistant/service.js';
 import { createAgent } from './modules/agent/service.js';
+import { ownerRoutes } from './modules/owner/routes.js';
+import { createOwnerService } from './modules/owner/service.js';
+import { createScheduler, type Scheduler } from './modules/scheduler.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { contactsRoutes } from './modules/contacts/routes.js';
@@ -36,7 +39,10 @@ export async function buildApp(ctx: AppContext, options: { whatsapp?: WhatsAppMa
   const contacts = createContactsService(ctx);
   const knowledge = createKnowledgeService(ctx);
   const assistant = createAssistantService(ctx, knowledge);
-  const agent = createAgent(ctx, contacts, assistant, (m, e) => app.log.error({ err: e }, m));
+  const owner = createOwnerService(ctx, contacts, assistant);
+  const log = (m: string, e?: unknown) => app.log.error({ err: e }, m);
+  const agent = createAgent(ctx, contacts, assistant, owner, log);
+  app.decorate('scheduler', createScheduler(ctx, contacts, owner, log));
   options.whatsapp?.onMessage(agent.handleIncoming);
   app.decorateRequest('session', null);
   app.addHook('onRequest', sessionHook(auth));
@@ -57,6 +63,7 @@ export async function buildApp(ctx: AppContext, options: { whatsapp?: WhatsAppMa
   contactsRoutes(app, contacts);
   organizationRoutes(app, ctx);
   assistantRoutes(app, assistant, knowledge);
+  ownerRoutes(app, owner);
   if (options.whatsapp) whatsappRoutes(app, options.whatsapp, ctx.config.WA_DEFAULT_DRIVER);
   payPageRoutes(app, ctx);
 
@@ -68,4 +75,11 @@ export async function buildApp(ctx: AppContext, options: { whatsapp?: WhatsAppMa
     );
   }
   return app;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Rapport du lundi et relances automatiques : main.ts le lance toutes les 5 minutes. */
+    scheduler: Scheduler;
+  }
 }

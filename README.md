@@ -2,7 +2,7 @@
 
 Assistant commercial sur WhatsApp pour les PME. Kola répond aux clients, tient une fiche par client et rappelle qui relancer, et pourquoi.
 
-## Ce qui tourne aujourd'hui (phases 1 à 3)
+## Ce qui tourne aujourd'hui (phases 1 à 4)
 
 - Comptes par entreprise : chaque PME a ses données, isolées des autres.
 - Conversations, fiches clients et relances du jour, avec le message de relance proposé.
@@ -10,9 +10,9 @@ Assistant commercial sur WhatsApp pour les PME. Kola répond aux clients, tient 
 - Liens de paiement MTN MoMo et Orange Money, avec une page publique pour le client.
 - Assistant à entraîner : choix du fournisseur d'IA (Gemini, Groq, OpenRouter, Mistral, OpenAI ou toute API compatible OpenAI), clé collée dans l'app et chiffrée en base, documents PDF, Word et texte, consignes clés, discussion de test qui montre d'où vient chaque réponse.
 - WhatsApp : chaque entreprise relie son numéro en scannant un QR, avec Baileys (sans navigateur) ou whatsapp-web.js. Kola répond seul aux clients, met leur fiche à jour, passe la main au vendeur quand il le faut et prévient le propriétaire sur WhatsApp.
+- Assistant du propriétaire, dans l'app (écran Demander) ou sur WhatsApp : qui relancer aujourd'hui, qui attend une réponse, paiements et devis en cours, rapport de la semaine. Chaque client cité s'ouvre en un clic.
+- Rapport de la semaine le lundi et relances automatiques le matin, si l'entreprise les active.
 - App web installable sur téléphone, en mode clair ou sombre, adaptée au téléphone, à la tablette et à l'ordinateur.
-
-À venir : assistant du propriétaire et rapport hebdomadaire (phase 4).
 
 ## Structure
 
@@ -35,6 +35,8 @@ pnpm dev          # API sur :3000, app sur :5173
 ```
 
 En production : `pnpm build` puis `pnpm start`. Le serveur sert l'API et l'app compilée sur le même port.
+
+Réglez `TZ=Africa/Douala` (ou le fuseau des entreprises) : le rapport du lundi et les relances du matin suivent l'heure du serveur.
 
 Les sessions WhatsApp sont gardées dans `DATA_DIR` (par défaut `./data`) : ce dossier doit survivre aux redémarrages. Pour whatsapp-web.js, installez Chromium sur le serveur et indiquez son chemin dans `CHROME_PATH`.
 

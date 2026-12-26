@@ -86,12 +86,17 @@ export function createAssistantService(ctx: AppContext, knowledge: KnowledgeServ
       return this.settings(orgId);
     },
 
-    /** Liste des modèles accessibles : vérifie au passage que la clé fonctionne. */
     /** Vrai si un modèle et sa clé sont enregistrés. */
     async isConfigured(orgId: string): Promise<boolean> {
       return !!(await settingsRow(orgId))?.apiKeyEncrypted;
     },
 
+    /** Appel direct au modèle de l'entreprise, avec ses propres consignes (assistant du propriétaire). */
+    async complete(orgId: string, messages: ChatMessage[]): Promise<string> {
+      return chatCompletion({ ...(await endpoint(orgId)), messages, maxTokens: 500 });
+    },
+
+    /** Liste des modèles accessibles : vérifie au passage que la clé fonctionne. */
     async models(orgId: string, input: { provider: string; baseUrl?: string; apiKey?: string }): Promise<string[]> {
       const baseUrl = resolveBaseUrl(input.provider, input.baseUrl);
       const apiKey = input.apiKey?.trim() || (await endpoint(orgId).catch(() => null))?.apiKey;
